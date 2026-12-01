@@ -534,11 +534,12 @@ export const KITS = {
     },
     invalid(a) { a.noise({ d: 0.06, g: 0.1, type: 'lowpass', f: 900, color: 'pink' }); },
     clear(a, { lines = 1 }) {
-      const n = Math.min(10 + lines * 4, 22);
-      riffle(a, 0, n, 0.06);
-      const t = n * 0.015 + 0.03;
-      porcelain(a, 2850, t, 0.09); porcelain(a, 2920, t + 0.012, 0.05);
-      if (lines > 1) porcelain(a, 3500, t + 0.14, 0.06);
+      // Softer: a short card riffle, then a warm teacup clink low in the range (was piercing porcelain pings near 3 kHz).
+      const n = Math.min(8 + lines * 3, 16);
+      for (let i = 0; i < n; i++) a.noise({ t: i * 0.016, d: 0.009, g: 0.035, type: 'bandpass', f: a.rand(1100, 1900), q: 1.2 });
+      const t = n * 0.016 + 0.03;
+      a.modal({ f: 1180, t, g: 0.05, lp: 2600, ratios: [1, 2.4, 4.1], decays: [0.22, 0.1, 0.05], gains: [1, 0.25, 0.08] });
+      if (lines > 1) a.modal({ f: 1480, t: t + 0.12, g: 0.04, lp: 2600, ratios: [1, 2.4, 4.1], decays: [0.2, 0.09, 0.04], gains: [1, 0.25, 0.08] });
     },
     combo(a, { n = 2 }) {
       const k = cap(n, 6);
@@ -562,10 +563,10 @@ export const KITS = {
     },
     invalid(a) { for (let i = 0; i < 4; i++) a.noise({ t: i * 0.02, d: 0.015, g: 0.06, type: 'lowpass', f: 1500, color: 'pink' }); },
     clear(a, { lines = 1 }) {
-      const flaps = Math.min(4 + lines * 2, 10);
-      for (let i = 0; i < flaps; i++) flap(a, i * 0.045, 0.07);
-      a.noise({ a: 0.1, d: 0.3, g: 0.06, type: 'bandpass', f: 500, f2: 2600, q: 1.2, color: 'pink', sweep: 0.4 });
-      (lines > 1 ? [0, 7, 16, 19] : [0, 7, 16]).forEach((s, i) => piano(a, NOTE(s, 523.25), 0.1 + i * 0.09, 0.06));
+      // Softer: fewer, darker page flutters and a low, mellow piano phrase (was brighter and busier).
+      const flaps = Math.min(3 + lines, 6);
+      for (let i = 0; i < flaps; i++) a.noise({ t: i * 0.05, a: 0.006, d: 0.04, g: 0.04, type: 'bandpass', f: a.rand(700, 1200), q: 0.8, color: 'pink' });
+      (lines > 1 ? [0, 4, 7, 12] : [0, 4, 7]).forEach((s, i) => piano(a, NOTE(s, 261.63), 0.08 + i * 0.1, 0.05, 0.7));
     },
     combo(a, { n = 2 }) {
       const k = cap(n, 6);
@@ -617,9 +618,10 @@ export const KITS = {
     },
     invalid(a) { a.noise({ d: 0.05, g: 0.1, type: 'lowpass', f: 500, color: 'brown' }); },
     clear(a, { lines = 1 }) {
-      churchBell(a, 233, 0, 0.11, 1.1 + lines * 0.15);
-      if (lines > 1) churchBell(a, 311, 0.28, 0.08, 1.0);
-      for (let i = 0; i < 4 + lines * 2; i++) a.noise({ t: 0.05 + Math.random() * 0.5, d: 0.006, g: 0.05, type: 'highpass', f: a.rand(2500, 5000) });
+      // Softer: a short, warm hand bell with a pure harmonic ring (was a loud, long, dissonant church bell plus clicks).
+      a.modal({ f: 392, g: 0.06, lp: 2400, a: 0.006, ratios: [1, 2, 3], decays: [0.6, 0.3, 0.15], gains: [1, 0.25, 0.08] });
+      if (lines > 1) a.modal({ f: 523.25, t: 0.18, g: 0.045, lp: 2400, a: 0.006, ratios: [1, 2, 3], decays: [0.5, 0.25, 0.12], gains: [1, 0.25, 0.08] });
+      a.noise({ a: 0.05, d: 0.25, g: 0.015, type: 'lowpass', f: 800, color: 'brown' });
     },
     combo(a, { n = 2 }) {
       const k = cap(n, 4);
@@ -792,9 +794,9 @@ export const KITS = {
     },
     invalid(a) { a.noise({ d: 0.05, g: 0.08, type: 'lowpass', f: 500, color: 'brown' }); },
     clear(a, { lines = 1 }) {
-      a.noise({ a: 0.25, d: 0.05, g: 0.06, type: 'bandpass', f: 300, f2: 2400, q: 1, sweep: 0.28 });
-      gong(a, lines > 1 ? 147 : 110, 0.27, 0.12, 1.6 + lines * 0.2);
-      a.tone({ f: NOTE(19, 220), t: 0.27, a: 0.2, d: 0.8, g: 0.02, type: 'sine' });
+      // Softer: a gentle, short singing-bowl tone (was a loud gong with a long ring and a rising noise sweep).
+      bowl(a, lines > 1 ? 330 : 262, 0, 0.045, 0.7);
+      a.tone({ f: lines > 1 ? 660 : 524, a: 0.05, d: 0.4, g: 0.012 });
     },
     combo(a, { n = 2 }) { const k = cap(n, 6); gong(a, NOTE(PENTA[k], 220), 0, 0.07, 1.0); a.tone({ f: NOTE(PENTA[k] + 12, 220), a: 0.1, d: 0.5, g: 0.02 }); },
     allClear(a) {
