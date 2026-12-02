@@ -2,6 +2,7 @@
 // subscribe to its events. All moves go through rules.placeOnCells.
 
 import { CELLS, occFromCells, placeOnCells, canPlaceOnCells, anyFits } from './rules.js';
+import { SHAPE_BY_ID } from './shapes.js';
 import { createRng, randomSeed } from './rng.js';
 import { DEFAULT_GENERATOR } from './generators.js';
 import { getMode, bestKey, wipedColors, DEFAULT_MODE } from './modes.js';
@@ -53,6 +54,9 @@ export class Game {
     this.trayLines = 0;
     this.traysSinceClear = 0;
     this.lastTrayLines = 0;
+    // Retry-last-tray: the state as the current tray was dealt, and whether this is an unranked retry.
+    this.trayStart = null;
+    this.practice = false;
   }
 
   get remaining() { return this.tray.filter((p) => !p.placed); }
@@ -85,6 +89,7 @@ export class Game {
     this.recent = tray.recent;
     this.lastSequence = tray.sequence;
     this.tray = tray.ids.map((shapeId, slot) => ({ slot, shapeId, color: tray.colors[slot], placed: false, uid: this.batch * 10 + slot }));
+    this.trayStart = this.snapshot();
     this.emit('tray', { tray: this.tray, batch: this.batch, fallback: tray.fallback, attempts: tray.attempts });
   }
 
@@ -123,10 +128,13 @@ export class Game {
     const allClear = res.lines > 0 && res.empty;
     const wiped = res.lines > 0 ? wipedColors(before, res.cells, res.clearedCells) : [];
     const scored = this.mode.score({ blocks: res.placed.length, lines: res.lines, combo: this.combo, wiped: wiped.length, allClear });
+    // Blast and Flow: a multi-line clear also advances the streak by the extra lines, after the move is scored.
+    let streakBonus = 0;
+    if (this.mode.multiLineStreak && res.lines > 1) { streakBonus = Math.min(res.lines, 4) - 1; this.combo += streakBonus; }
     this.score += scored.points;
     this.trayLines += res.lines;
     let newBest = false;
-    if (this.score > this.best) {
+    if (!this.practice && this.score > this.best) {
       this.best = this.score; newBest = true;
       this.bests[this.modeId] = this.best;
       if (this.settings) this.settings.set(bestKey(this.modeId), this.best);
@@ -135,13 +143,15 @@ export class Game {
       slot, r, c, shapeId: piece.shapeId, color: piece.color,
       placed: res.placed, rows: res.rows, cols: res.cols, lines: res.lines,
       clearedCells: res.clearedCells, points: scored.points, parts: scored.parts, combo: this.combo, prevCombo,
-      streakLeft: this.streakLeft, wiped, mode: this.modeId, arcade: !!this.mode.arcade,
+      streakLeft: this.streakLeft, streakBonus, wiped, mode: this.modeId, arcade: !!this.mode.arcade, practice: this.practice,
       allClear, score: this.score, best: this.best, newBest,
       batch: this.batch, gameId: this.gameId,
     };
     this.emit('place', move);
-    if (this.remaining.length === 0) this.refill();
-    else this.checkGameOver();
+    if (this.remaining.length === 0) {
+      // A retried tray ends once all three pieces are placed: the puzzle is solved.
+      if (this.practice) { this.over = true; this.emit('practice', { solved: true, score: this.score }); } else this.refill();
+    } else this.checkGameOver();
     return move;
   }
 
@@ -171,9 +181,54 @@ export class Game {
     const { lo, hi } = occFromCells(this.cells);
     if (remaining.some((p) => anyFits(lo, hi, p.shapeId))) return false;
     this.over = true;
-    this.emit('gameover', { score: this.score, best: this.best, newBest: this.score > (this.bestAtStart || 0) });
+    if (this.practice) { this.emit('practice', { solved: false, score: this.score }); return true; }
+    this.emit('gameover', { score: this.score, best: this.best, newBest: this.score > (this.bestAtStart || 0), canRetry: !!this.trayStart });
     return true;
   }
+
+  // ---------- saving and restoring a run ----------
+  /** Plain-data copy of the run, enough to resume it later. */
+  snapshot() {
+    return {
+      v: 1, mode: this.modeId, cells: Array.from(this.cells), score: this.score, combo: this.combo, movesSinceClear: this.movesSinceClear,
+      moves: this.moves, batch: this.batch, recent: this.recent.slice(), trayLines: this.trayLines, traysSinceClear: this.traysSinceClear,
+      lastTrayLines: this.lastTrayLines, bestAtStart: this.bestAtStart || 0,
+      tray: this.tray.map((p) => ({ shapeId: p.shapeId, color: p.color, placed: p.placed, uid: p.uid })),
+    };
+  }
+
+  /** True when a snapshot is well formed for this build. */
+  static validSnapshot(s) {
+    if (!s || s.v !== 1 || !Array.isArray(s.cells) || s.cells.length !== CELLS || !Array.isArray(s.tray) || s.tray.length < 1 || s.tray.length > 3) return false;
+    if (!s.cells.every((v) => Number.isInteger(v) && v >= 0 && v <= 7)) return false;
+    if (!s.tray.every((p) => p && SHAPE_BY_ID[p.shapeId] && Number.isInteger(p.color) && p.color >= 1 && p.color <= 7 && typeof p.placed === 'boolean')) return false;
+    return ['score', 'combo', 'movesSinceClear', 'moves', 'batch'].every((k) => Number.isInteger(s[k]) && s[k] >= 0);
+  }
+
+  /** Resume a run from a snapshot. `practice` makes it an unranked retry of that tray. Returns false if it is unusable. */
+  restore(s, { practice = false, trayStart = null } = {}) {
+    if (!Game.validSnapshot(s)) return false;
+    const id = ++this.gameId;
+    if (s.mode !== this.modeId) this.setMode(s.mode);
+    this.seed = randomSeed(); this.rng = createRng(this.seed);
+    this.resetState();
+    this.cells = Uint8Array.from(s.cells);
+    Object.assign(this, { score: s.score, combo: s.combo, movesSinceClear: s.movesSinceClear, moves: s.moves, batch: s.batch, recent: (s.recent || []).slice(-12),
+      trayLines: s.trayLines || 0, traysSinceClear: s.traysSinceClear || 0, lastTrayLines: s.lastTrayLines || 0, bestAtStart: s.bestAtStart || this.best });
+    this.tray = s.tray.map((p, slot) => ({ slot, shapeId: p.shapeId, color: p.color, placed: p.placed, uid: p.uid || this.batch * 10 + slot }));
+    this.practice = practice;
+    // The state as this tray was dealt (for Retry Last Tray): given, or this snapshot if nothing is placed yet.
+    this.trayStart = practice ? s : Game.validSnapshot(trayStart) ? trayStart : this.tray.every((p) => !p.placed) ? this.snapshot() : null;
+    this.busy = false;
+    this.emit('reset', { seed: this.seed });
+    this.emit('start', { opening: null, restored: true, practice });
+    if (id !== this.gameId) return true;
+    if (this.remaining.length === 0) { if (!practice) this.refill(); } else this.checkGameOver();
+    return true;
+  }
+
+  /** Replay the tray that ended the game, unranked. */
+  retryLastTray() { return this.trayStart ? this.restore(this.trayStart, { practice: true }) : false; }
 
   /** True when a restart should ask for confirmation. */
   get isActive() { return !this.over && (this.moves > 0); }

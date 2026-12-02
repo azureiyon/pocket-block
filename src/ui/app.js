@@ -15,6 +15,7 @@ import { EnvironmentManager } from './environments.js';
 import { bindInput } from './input.js';
 
 const $ = (id) => document.getElementById(id);
+const RUN_KEY = 'pocketBlocks.run';
 
 export class App {
   constructor({ gen, storage, generator, mode } = {}) {
@@ -57,7 +58,9 @@ export class App {
     if (this.reduceMQ.addEventListener) this.reduceMQ.addEventListener('change', () => { this.env.build(); this.vfx.setTheme(this.theme); this.syncVfxFlag(); });
     const params = new URLSearchParams(location.search);
     const seed = params.has('seed') ? Number(params.get('seed')) : undefined;
-    this.newGame(seed);
+    // Resume the saved run (refresh, closed tab) unless a seed was asked for or the mode changed.
+    const saved = seed === undefined ? this.loadRun() : null;
+    if (!(saved && saved.run.mode === this.settings.get('mode') && this.resumeRun(saved))) this.newGame(seed);
     if (params.has('vfxlab')) import('./vfx-lab.js').then((m) => m.openVfxLab(this)).catch(() => {});
   }
 
@@ -111,17 +114,54 @@ export class App {
     this.closeModal('m-over');
     $('over-bar').hidden = true;
     this.trayEl.hidden = false;
+    this.clearRun();
     const mode = this.settings.get('mode');
     document.documentElement.dataset.mode = mode;
     await this.game.newGame({ seed, mode });
   }
 
+  // ---------- saving the run ----------
+  loadRun() {
+    try { const raw = this.settings.store.getItem(RUN_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  saveRun() {
+    const g = this.game;
+    if (g.practice || g.over || !g.tray.length) return;
+    try { this.settings.store.setItem(RUN_KEY, JSON.stringify({ run: g.snapshot(), trayStart: g.trayStart })); } catch (e) { /* storage full or blocked: keep playing */ }
+  }
+  clearRun() { try { this.settings.store.removeItem(RUN_KEY); } catch (e) { /* ignore */ } }
+  resumeRun(saved) {
+    this.prepareBoard();
+    document.documentElement.dataset.mode = saved.run.mode;
+    return this.game.restore(saved.run, { trayStart: saved.trayStart });
+  }
+  /** Unranked replay of the tray that ended the game. */
+  retryLastTray() {
+    if (!this.game.trayStart) return;
+    this.audio.play('ui');
+    this.prepareBoard();
+    this.game.retryLastTray();
+    this.toast('Retry: same board, same pieces. Unranked.');
+  }
+  prepareBoard() {
+    this.clearTimers(); this.effects.reset(); this.vfx.reset();
+    if (this.input) this.input.reset();
+    this.closeModal('m-over');
+    $('over-bar').hidden = true;
+    this.trayEl.hidden = false;
+  }
+
   bindGame() {
     const g = this.game;
+    g.on('tray', () => this.saveRun());
+    g.on('practice', (info) => {
+      const id = g.gameId; this.renderTray();
+      this.later(() => { if (g.gameId === id) this.showPractice(info); }, info.solved ? 700 : 900);
+    });
     g.on('reset', () => { this.boardView.render(g.cells); this.renderTray(); this.renderScore(); this.renderStreak(); });
     g.on('start', () => {
       this.boardView.render(g.cells);
-      this.renderTray(); this.renderScore();
+      this.renderTray(); this.renderScore(); this.renderStreak();
       if (g.opening && g.opening.special) this.toast(OPENING_VARIANTS.find((v) => v.id === g.opening.variant)?.name || 'Special start');
     });
     g.on('tray', () => this.renderTray());
@@ -130,6 +170,7 @@ export class App {
     g.on('place', (move) => this.onMove(move));
     g.on('gameover', (info) => {
       const id = g.gameId;
+      this.clearRun();
       this.effects.gameOver();
       this.later(() => this.audio.play('gameOver'), 250);
       this.later(() => { if (g.gameId === id && g.over) this.showGameOver(info); }, 900);
@@ -138,6 +179,7 @@ export class App {
   }
 
   onMove(move) {
+    this.saveRun();
     // Board updates first so geometry is exact; cosmetic ghosts animate over it.
     this.boardView.render(this.game.cells, move.placed.filter((i) => this.game.cells[i]));
     this.renderScore(move.newBest);
@@ -168,6 +210,7 @@ export class App {
       this.effects.streakEnd(move.prevCombo);
     }
     this.renderStreak(move);
+    if (move.arcade && !move.lines && move.combo > 0 && move.streakLeft === 1) this.effects.lastChance(move.combo);
     // Score milestones: every 1,000 in Classic, every 2,500 in Blast and Flow.
     const every = move.arcade ? 2500 : 1000;
     if (Math.floor(move.score / every) > Math.floor((move.score - move.points) / every)) this.vfx.milestone({ n: Math.floor(move.score / every), every });
@@ -217,7 +260,7 @@ export class App {
   renderScore(pulse) {
     $('score').textContent = String(this.game.score);
     $('best').textContent = String(this.game.best);
-    $('tray-title').textContent = this.game.mode.arcade ? this.game.mode.name + ' Mode' : 'Next Pieces';
+    $('tray-title').textContent = this.game.practice ? 'Retry (unranked)' : this.game.mode.arcade ? this.game.mode.name + ' Mode' : 'Next Pieces';
     if (pulse) { const b = $('best'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
   }
 
@@ -232,13 +275,33 @@ export class App {
       busy: g.busy || g.over,
     });
     const left = g.remaining.length;
-    $('tray-left').textContent = g.busy ? '' : g.over ? 'No more moves!' : `${left} piece${left === 1 ? '' : 's'} left`;
+    const lastChance = g.mode.arcade && g.combo > 0 && g.streakLeft === 1 && !g.over && !g.busy;
+    const el = $('tray-left');
+    el.classList.toggle('warn', lastChance);
+    el.textContent = g.busy ? '' : g.over ? 'No more moves!' : lastChance ? `Clear this move to keep ×${g.combo}` : `${left} piece${left === 1 ? '' : 's'} left`;
   }
 
   showGameOver(info) {
+    $('over-title').textContent = 'Game Over';
+    $('over-sub').textContent = 'No more moves!';
     $('over-score').textContent = String(info.score);
     $('over-best').textContent = String(info.best);
+    $('over-best-wrap').hidden = false;
     $('over-newbest').hidden = !(info.newBest && info.score > 0);
+    $('btn-retry').hidden = !info.canRetry;
+    $('btn-retry').textContent = 'Retry Last Tray';
+    this.openModal('m-over');
+  }
+
+  /** End of an unranked retry: solved (all three pieces placed) or stuck again. */
+  showPractice(info) {
+    $('over-title').textContent = info.solved ? 'Solved!' : 'Still stuck';
+    $('over-sub').textContent = info.solved ? 'All three pieces fit. That tray was survivable.' : 'No more moves. Try a different order or spot.';
+    $('over-score').textContent = String(info.score);
+    $('over-best-wrap').hidden = true;
+    $('over-newbest').hidden = true;
+    $('btn-retry').hidden = false;
+    $('btn-retry').textContent = info.solved ? 'Try Again' : 'Retry Again';
     this.openModal('m-over');
   }
 
@@ -255,6 +318,13 @@ export class App {
     if (!$('m-settings').hidden) return this.closeSettings();
     for (const id of ['m-confirm', 'm-help']) if (!$(id).hidden) return this.closeModal(id);
     if (!$('m-over').hidden) return this.viewBoard();
+  }
+
+  /** Put the current mode's rules first in Help. */
+  orderHelp() {
+    const mode = this.game.modeId; const box = $('help-modes');
+    const order = mode === 'flow' ? ['flow', 'blast', 'classic'] : mode === 'blast' ? ['blast', 'flow', 'classic'] : ['classic', 'blast', 'flow'];
+    for (const id of order) box.appendChild($('help-' + id));
   }
 
   toast(text) {
@@ -279,11 +349,12 @@ export class App {
 
   bindUi() {
     $('btn-restart').addEventListener('click', () => this.requestRestart());
-    $('btn-help').addEventListener('click', () => { this.audio.play('ui'); this.openModal('m-help'); });
+    $('btn-help').addEventListener('click', () => { this.audio.play('ui'); this.orderHelp(); this.openModal('m-help'); });
     $('btn-settings').addEventListener('click', () => this.openSettings());
     $('btn-keep').addEventListener('click', () => { this.audio.play('ui'); this.closeModal('m-confirm'); });
     $('btn-confirm-restart').addEventListener('click', () => { this.closeModal('m-confirm'); this.newGame(); });
     $('btn-again').addEventListener('click', () => this.newGame());
+    $('btn-retry').addEventListener('click', () => this.retryLastTray());
     $('btn-again-bar').addEventListener('click', () => this.newGame());
     $('btn-view').addEventListener('click', () => this.viewBoard());
     document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => { this.audio.play('ui'); this.closeModal(b.closest('.modal-back').id); }));
@@ -391,7 +462,7 @@ export class App {
     document.querySelectorAll('#opt-game-mode [data-gmode]').forEach((b) => { const on = b.dataset.gmode === gm; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     $('game-mode-note').textContent = {
       classic: 'Classic: the original rules and pacing.',
-      blast: 'Blast: pieces built for fast clears, streaks that survive 3 moves without a clear, multiplied scores and colour wipes. Always starts on an empty board.',
+      blast: 'Blast: pieces built for fast clears, a streak you keep by clearing at least once every 3 moves, multiplied scores and colour wipes. Always starts on an empty board.',
       flow: 'Flow: Blast scoring with a smarter dealer. More piece shapes, rescue pieces when the board gets crowded, and it gets tougher as your score climbs until the run ends.',
     }[gm];
     const arcade = !!getMode(gm).arcade;
@@ -400,7 +471,7 @@ export class App {
     document.querySelectorAll('#opt-mode [data-mode]').forEach((b) => { const on = b.dataset.mode === o.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     $('opt-variant').value = o.variant;
     $('opt-variant').disabled = o.mode === 'off' || arcade;
-    $('mode-note').textContent = { off: 'Off: every game starts with an empty board.', random: 'Random: about one game in four starts with some blocks already on the board.', always: 'Always: every game starts with some blocks on the board.' }[o.mode];
+    $('mode-note').textContent = arcade ? `${getMode(gm).name} always starts on an empty board.` : { off: 'Off: every game starts with an empty board.', random: 'Random: about one game in four starts with some blocks already on the board.', always: 'Always: every game starts with some blocks on the board.' }[o.mode];
   }
 
   refreshThemeList() {

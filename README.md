@@ -19,7 +19,7 @@ Classic is a slow, methodical puzzle. Blast is built for a steady stream of clea
 | | Classic | Blast |
 |---|---|---|
 | Trays | `rhythm` generator (paced build-up and tension) | `blast` generator (clear-hungry, see below) |
-| Combo streak | Ends on any move that clears nothing | Survives up to **3** moves without a clear |
+| Combo streak | Ends on any move that clears nothing | Clear at least once every **3** moves to keep it. A 2-, 3- or 4+-line clear adds 1, 2 or 3 extra steps (after that move is scored) |
 | Line clear | 80 × lines² | 20 / 60 / 120 / 200 / 300 for 1–5 lines, **× streak** |
 | Blocks placed | 5 each | 1 each |
 | Colour Wipe | – | Clearing the last blocks of a colour already on the board: 50 × streak per colour |
@@ -28,8 +28,10 @@ Classic is a slow, methodical puzzle. Blast is built for a steady stream of clea
 | Colours | 7 | 5, so wipes actually happen |
 | Starting boards | Off / Random / Always | Always empty |
 | Best score | `best` | Kept separately (`bestBlast`) |
+| Saving | – | The run is saved after every move and resumes on refresh |
+| Retry Last Tray | – | After game over: same board, same pieces, unranked (doesn't touch the best score) |
 
-The HUD shows the streak multiplier and a three-dot meter of moves left before it breaks. The last dot pulses as a warning. Clears get a big multiplied score pop, praise for multi-line clears and every fifth streak level, and a Colour Wipe banner. Clear animations are a little quicker.
+The HUD shows the streak multiplier and a three-dot meter of moves left before it breaks. On the last move the tray reads "Clear this move to keep ×N" and a warning pops on the board. Score pops show the sum ("20 × 2 = 40"), and clears with wipes or a board clear list what they were made of. You also get praise for multi-line clears and every fifth streak level, and a Colour Wipe banner. Clear animations are a little quicker.
 
 **The `blast` generator** (`src/core/generator-blast.js`):
 

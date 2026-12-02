@@ -67,14 +67,15 @@
   <div id="m-over" class="modal-back" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="over-title">
       <h2 id="over-title">Game Over</h2>
-      <p class="sub">No more moves!</p>
+      <p id="over-sub" class="sub">No more moves!</p>
       <div class="final">
         <div><span class="lbl">Score</span><span id="over-score" class="num big">0</span></div>
-        <div><span class="lbl">Best</span><span id="over-best" class="num">0</span></div>
+        <div id="over-best-wrap"><span class="lbl">Best</span><span id="over-best" class="num">0</span></div>
       </div>
       <p id="over-newbest" class="newbest" hidden>New best score!</p>
       <div class="row">
         <button id="btn-view" class="btn" type="button">View Board</button>
+        <button id="btn-retry" class="btn" type="button" hidden>Retry Last Tray</button>
         <button id="btn-again" class="btn primary" type="button">Play Again</button>
       </div>
     </div>
@@ -103,16 +104,24 @@
         <li>You get three new pieces after all three are placed.</li>
         <li>The game ends when none of the remaining pieces fit.</li>
       </ul>
+      <div id="help-modes">
+      <section id="help-classic">
       <h3>Scoring (Classic)</h3>
       <p class="sub">5 points per block placed, plus 80 &times; lines&sup2; for clears (1 line = 80, 2 lines = 320, 3 lines = 720).</p>
+      </section>
+      <section id="help-blast">
       <h3>Blast mode</h3>
       <ul class="help">
         <li>Pieces are picked to clear lines often. Every game starts on an empty board.</li>
-        <li>Each clear adds to your streak. The streak survives up to 3 moves without a clear; the dots under it show how many moves you have left.</li>
-        <li>Clears are multiplied by your streak: 1 line = 20, 2 = 60, 3 = 120, 4 = 200, then &times; streak. Blocks placed are worth 1 each.</li>
-        <li>Colour Wipe: clear the last blocks of a colour for 50 &times; streak per colour. Board Clear pays 300 &times; streak.</li>
+        <li>Each clear adds 1 to your streak. Clearing 2 or more lines in one move adds the extra lines too (a double adds 2, a triple 3), after that move is scored.</li>
+        <li>Keep the streak by clearing at least once every 3 moves. The dots under it show the moves left; on your last one the game says &ldquo;Clear this move to keep&rdquo;.</li>
+        <li>Clears are multiplied by your streak: 1 line = 20, 2 = 60, 3 = 120, 4 = 200, then &times; streak (the pop-up shows the sum, like 20 &times; 2 = 40). Blocks placed are worth 1 each.</li>
+        <li>Colour Wipe: clear the last blocks of a colour for 50 &times; streak per colour. Only colours that were on the board before your move count, not the piece you just placed. Board Clear pays 300 &times; streak.</li>
+        <li>Out of moves? Retry Last Tray replays the board and pieces that ended the game, unranked, so you can find the fit you missed.</li>
         <li>Blast keeps its own best score. Switch modes in Settings &rarr; Game.</li>
       </ul>
+      </section>
+      <section id="help-flow">
       <h3>Flow mode</h3>
       <ul class="help">
         <li>Scored like Blast, with more piece shapes: diagonals, big L's and every L, J, S and Z.</li>
@@ -120,6 +129,8 @@
         <li>As your score climbs (2,000, 6,000, 12,000), the help fades, bulky pieces get commoner and some trays only fit in one order. Eventually a tray won't fit at all, and the run ends.</li>
         <li>Flow keeps its own best score.</li>
       </ul>
+      </section>
+      </div>
       <h3>Keyboard</h3>
       <p class="sub"><kbd>1</kbd>&ndash;<kbd>3</kbd> select a piece &middot; arrows aim &middot; <kbd>Enter</kbd>/<kbd>Space</kbd> place &middot; <kbd>Esc</kbd> cancel</p>
       <div class="row"><button class="btn primary" data-close type="button">Got it</button></div>

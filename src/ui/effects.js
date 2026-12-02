@@ -139,7 +139,21 @@ export class Effects {
     el.className = 'fx-label ' + cls;
     el.textContent = text;
     if (at) { el.style.left = at.x + 'px'; el.style.top = at.y + 'px'; }
-    return this.track(el, ms);
+    const node = this.track(el, ms);
+    this.clampLabel(node, at);
+    return node;
+  }
+
+  /**
+   * Keep an anchored label inside the board: pieces near an edge would push it off-screen.
+   * offsetWidth is the laid-out size, unaffected by the pop-in animation, which peaks at
+   * 1.25x, so allow for that. Call again after changing the label's content.
+   */
+  clampLabel(node, at) {
+    if (!at || !node || !node.offsetWidth || !this.layer.clientWidth) return;
+    const half = node.offsetWidth * 0.625; const pad = 6; const w = this.layer.clientWidth;
+    const x = Math.min(Math.max(at.x, half + pad), Math.max(half + pad, w - half - pad));
+    node.style.left = x + 'px';
   }
 
   // ----- event handlers -----
@@ -212,8 +226,22 @@ export class Effects {
     const c = this.centerOf(move.placed);
     const p = move.parts;
     const gained = p.clear + p.wipe + p.board;
-    const el = this.label('+' + gained, 'blast-pts' + (gained >= 500 ? ' big' : ''), { x: c.x, y: c.y + 22 }, 1000);
-    if (p.mult > 1) { const m = document.createElement('small'); m.textContent = '×' + p.mult; el.appendChild(m); }
+    // Show the sum, not a bare multiplier: "20 × 2 = 40". Bigger clears list what they were made of.
+    const m = p.mult;
+    const extras = p.wipe > 0 || p.board > 0;
+    const head = extras || m <= 1 ? '+' + gained : `${p.base} × ${m} = ${p.clear}`;
+    const at = { x: c.x, y: c.y + 22 };
+    const el = this.label(head, 'blast-pts' + (gained >= 500 ? ' big' : ''), at, extras ? 1600 : 1100);
+    if (extras) {
+      const parts = [`${move.lines} line${move.lines > 1 ? 's' : ''} ${p.clear}`];
+      if (p.wipe) parts.push(`${p.wipes} wipe${p.wipes > 1 ? 's' : ''} ${p.wipe}`);
+      if (p.board) parts.push(`board ${p.board}`);
+      const sm = document.createElement('small'); sm.className = 'breakdown';
+      sm.textContent = parts.join(' + ') + (m > 1 ? ` (all × ${m})` : '');
+      el.appendChild(sm);
+      this.clampLabel(el, at);
+    }
+    if (move.streakBonus) this.later(() => this.label(`Streak +${move.streakBonus + 1}!`, 'praise lvl2', { x: c.x, y: c.y - 70 }, 1100), 260);
     const praise = move.allClear ? null : PRAISE[Math.min(move.lines, PRAISE.length - 1)] || (move.combo >= 5 ? STREAK_PRAISE[Math.min(Math.floor(move.combo / 5) - 1, STREAK_PRAISE.length - 1)] : null);
     if (praise && (move.lines >= 2 || move.combo % 5 === 0)) this.label(praise, 'praise lvl' + Math.min(move.lines + 1, 4), null, 1300);
     if (move.wiped && move.wiped.length) {
@@ -227,6 +255,11 @@ export class Effects {
         this.spawn(box.width / 2, box.height * 0.58, 10 + 6 * n, move.wiped.map((col) => theme.palette[(col - 1) % 7]));
       }, 220);
     }
+  }
+
+  /** Blast and Flow: the next move must clear or the streak ends. */
+  lastChance(n) {
+    this.label(`Clear this move to keep ×${n}`, 'last-chance', null, 1500);
   }
 
   streakEnd(n) {
