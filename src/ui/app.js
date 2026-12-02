@@ -463,16 +463,16 @@ export class App {
     document.querySelectorAll('#opt-game-mode [data-gmode]').forEach((b) => { const on = b.dataset.gmode === gm; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     $('game-mode-note').textContent = {
       classic: 'Classic: the original rules and pacing.',
-      blast: 'Blast: pieces built for fast clears, a streak you keep by clearing at least once every 3 moves, multiplied scores and colour wipes. Always starts on an empty board.',
+      blast: 'Blast: pieces built for fast clears, a streak you keep by clearing at least once every 3 moves, multiplied scores and colour wipes.',
       flow: 'Flow: Blast scoring with a smarter dealer. More piece shapes, rescue pieces when the board gets crowded, and it gets tougher as your score climbs until the run ends.',
     }[gm];
-    const arcade = !!getMode(gm).arcade;
-    document.querySelectorAll('#opt-mode button').forEach((b) => { b.disabled = arcade; });
+    const fixed = !getMode(gm).openings; // modes that always start on an empty board
+    document.querySelectorAll('#opt-mode button').forEach((b) => { b.disabled = fixed; });
     const o = this.settings.get('opening');
     document.querySelectorAll('#opt-mode [data-mode]').forEach((b) => { const on = b.dataset.mode === o.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     $('opt-variant').value = o.variant;
-    $('opt-variant').disabled = o.mode === 'off' || arcade;
-    $('mode-note').textContent = arcade ? `${getMode(gm).name} always starts on an empty board.` : { off: 'Off: every game starts with an empty board.', random: 'Random: about one game in four starts with some blocks already on the board.', always: 'Always: every game starts with some blocks on the board.' }[o.mode];
+    $('opt-variant').disabled = o.mode === 'off' || fixed;
+    $('mode-note').textContent = fixed ? `${getMode(gm).name} always starts on an empty board.` : { off: 'Off: every game starts with an empty board.', random: 'Random: about one game in four starts with some blocks already on the board.', always: 'Always: every game starts with some blocks on the board.' }[o.mode];
   }
 
   refreshThemeList() {

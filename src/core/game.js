@@ -73,7 +73,9 @@ export class Game {
     this.emit('reset', { seed: this.seed });
     let prefs = opening || (this.settings ? this.settings.get('opening') : { mode: 'off', variant: 'any' });
     if (!this.mode.openings) prefs = { mode: 'off', variant: 'any' };
-    const plan = await this.gen.opening(prefs, this.rng.u32(), [], this.generator);
+    // Arcade modes deal their own pieces and colours onto starting boards too.
+    const opts = this.mode.arcade ? { ownTrays: true, palette: this.mode.palette } : undefined;
+    const plan = await this.gen.opening(prefs, this.rng.u32(), [], this.generator, opts);
     if (id !== this.gameId) return false; // a newer restart superseded this one
     this.cells = Uint8Array.from(plan.cells);
     this.opening = { variant: plan.variant, special: plan.special, reason: plan.reason, stats: plan.stats, meta: plan.meta || null, clearSequence: plan.clearSequence || null };

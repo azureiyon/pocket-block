@@ -20,7 +20,7 @@ test('game: scoring, combo feedback without multiplier, high score persistence',
   const settings = new Settings(storage);
   const cells = boardFrom(['#######.', '#######.', '........', '........', '........', '........', '........', '........']);
   const gen = scriptedGen({ cells, trays: [['line3-v', 'single', 'pair-h'], ['single', 'single', 'single']] });
-  const g = new Game({ gen, settings });
+  const g = new Game({ gen, settings, mode: 'classic' });
   await g.newGame({ seed: 1 });
   eq(g.score, 0, 'pre-placed blocks award zero');
   const m1 = g.place(0, 0, 7); // completes rows 0 and 1
@@ -34,7 +34,7 @@ test('game: scoring, combo feedback without multiplier, high score persistence',
 test('game: combo counts consecutive clears and never multiplies score', async () => {
   const cells = boardFrom(['#######.', '........', '#######.', '........', '........', '........', '........', '........']);
   const gen = scriptedGen({ cells, trays: [['single', 'single', 'pair-v']] });
-  const g = new Game({ gen });
+  const g = new Game({ gen, mode: 'classic' });
   await g.newGame({ seed: 1 });
   const a = g.place(0, 0, 7); const b = g.place(1, 2, 7);
   eq([a.combo, b.combo], [1, 2]);
@@ -43,7 +43,7 @@ test('game: combo counts consecutive clears and never multiplies score', async (
 
 test('game: pre-placed blocks are ordinary removable cells', async () => {
   const cells = boardFrom(['####....', '........', '........', '........', '........', '........', '........', '........']);
-  const g = new Game({ gen: scriptedGen({ cells, trays: [['line4-h', 'single', 'single']] }) });
+  const g = new Game({ gen: scriptedGen({ cells, trays: [['line4-h', 'single', 'single']] }), mode: 'classic' });
   await g.newGame({ seed: 2 });
   eq(count(g.cells), 4);
   const m = g.place(0, 0, 4);
@@ -54,7 +54,7 @@ test('game: pre-placed blocks are ordinary removable cells', async () => {
 test('game: refill only after all three pieces, game over when none fit', async () => {
   const cells = boardFrom(['#.#.#.#.', '.#.#.#.#', '#.#.#.#.', '.#.#.#.#', '#.#.#.#.', '.#.#.#.#', '#.#.#.#.', '........']);
   const gen = scriptedGen({ cells, trays: [['single', 'pair-h', 'square2'], ['square3', 'square3', 'square3']] });
-  const g = new Game({ gen });
+  const g = new Game({ gen, mode: 'classic' });
   let overs = 0; g.on('gameover', () => overs++);
   await g.newGame({ seed: 3 });
   assert(!g.over, 'pair-h fits in the bottom row');
@@ -68,7 +68,7 @@ test('game: refill only after all three pieces, game over when none fit', async 
 
 test('game: duplicate inputs and busy refill cannot double-place', async () => {
   const gen = scriptedGen({ trays: [['single', 'single', 'single'], ['pair-h', 'pair-h', 'pair-h']], deferred: true });
-  const g = new Game({ gen });
+  const g = new Game({ gen, mode: 'classic' });
   await g.newGame({ seed: 4 });
   assert(g.place(0, 0, 0)); eq(g.place(0, 0, 1), null, 'same slot twice rejected');
   assert(g.place(1, 0, 1)); assert(g.place(2, 0, 2));
@@ -81,7 +81,7 @@ test('game: duplicate inputs and busy refill cannot double-place', async () => {
 
 test('game: stale generation results after restart are discarded', async () => {
   const gen = scriptedGen({ trays: [['single', 'single', 'single'], ['line5-h', 'line5-h', 'line5-h'], ['square2', 'square2', 'square2']], deferred: true });
-  const g = new Game({ gen });
+  const g = new Game({ gen, mode: 'classic' });
   await g.newGame({ seed: 5 });
   g.place(0, 0, 0); g.place(1, 0, 1); g.place(2, 0, 2);
   assert(g.busy);
@@ -100,7 +100,7 @@ test('game: stale generation results after restart are discarded', async () => {
 test('game: many successive batches stay valid (sync generator, greedy bot)', async () => {
   let batches = 0; let moves = 0; let clears = 0; let games = 0; let allClears = 0;
   for (let seed = 1; seed <= 12; seed++) {
-    const g = new Game({ gen: createSyncGen() });
+    const g = new Game({ gen: createSyncGen(), mode: 'classic' });
     let lastBatch = 0;
     g.on('tray', ({ tray }) => {
       // Every tray offered must be whole-tray solvable on the actual board.
@@ -135,8 +135,8 @@ test('game: many successive batches stay valid (sync generator, greedy bot)', as
 
 test('game: seeded games reproduce; restarts vary', async () => {
   const opening = { mode: 'always', variant: 'any' };
-  const a = new Game({ gen: createSyncGen() }); await a.newGame({ seed: 123, opening });
-  const b = new Game({ gen: createSyncGen() }); await b.newGame({ seed: 123, opening });
+  const a = new Game({ gen: createSyncGen(), mode: 'classic' }); await a.newGame({ seed: 123, opening });
+  const b = new Game({ gen: createSyncGen(), mode: 'classic' }); await b.newGame({ seed: 123, opening });
   eq([...a.cells], [...b.cells]); eq(a.tray.map((p) => p.shapeId), b.tray.map((p) => p.shapeId));
   const layouts = new Set();
   for (let k = 0; k < 8; k++) { await a.newGame({ opening }); layouts.add([...a.cells].join('') + a.tray.map((p) => p.shapeId).join()); }
@@ -146,7 +146,7 @@ test('game: seeded games reproduce; restarts vary', async () => {
 // ---------- drag controller (touch + mouse) ----------
 
 function dragSetup(trays = [['single', 'pair-h', 'square2']], cells) {
-  const g = new Game({ gen: scriptedGen({ trays, cells }) });
+  const g = new Game({ gen: scriptedGen({ trays, cells }), mode: 'classic' });
   const calls = [];
   const hooks = new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]) });
   const geometry = () => ({ left: 0, top: 0, pitch: 40, size: 36 });

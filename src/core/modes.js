@@ -38,7 +38,7 @@ export const MODES = {
     generator: 'blast',
     palette: 5, // fewer colours, so colour wipes actually happen
     streakWindow: BLAST_STREAK_WINDOW,
-    openings: false, // always an empty board: straight into chunky clears
+    openings: true, // starting boards use Blast's own pieces and 5 colours
     multiLineStreak: true, // clearing 2+ lines in one move advances the streak by the extra lines
     score({ blocks, lines, combo, wiped, allClear }) {
       const mult = Math.max(1, combo);
@@ -51,10 +51,10 @@ export const MODES = {
   },
 };
 
-MODES.flow = { ...MODES.blast, id: 'flow', name: 'Flow', generator: 'flow', scoreAware: true };
+MODES.flow = { ...MODES.blast, id: 'flow', name: 'Flow', generator: 'flow', scoreAware: true, openings: false };
 
 export const MODE_IDS = Object.keys(MODES);
-export const DEFAULT_MODE = 'classic';
+export const DEFAULT_MODE = 'blast';
 
 export function getMode(id) { return MODES[id] || MODES[DEFAULT_MODE]; }
 

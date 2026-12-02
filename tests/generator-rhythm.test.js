@@ -122,14 +122,14 @@ test('rhythm: game passes clear history to the generator', async () => {
   const gen = scriptedGen({ trays: [['single', 'single', 'single']] });
   const tray = gen.tray;
   gen.tray = (...args) => { calls.push(args[4]); return tray(); };
-  const g = new Game({ gen });
+  const g = new Game({ gen, mode: 'classic' });
   await g.newGame({ seed: 1 });
   g.place(0, 0, 0); g.place(1, 0, 1); g.place(2, 0, 2); await tick();
   g.place(0, 1, 0); g.place(1, 1, 1); g.place(2, 1, 2); await tick();
   eq(calls.map((c) => c.traysSinceClear), [1, 2]);
   assert(!('score' in calls[0]), 'score is never passed');
   // Real generator through the game.
-  const g2 = new Game({ gen: createSyncGen() });
+  const g2 = new Game({ gen: createSyncGen(), mode: 'classic' });
   eq(g2.generator, 'rhythm');
   await g2.newGame({ seed: 4, opening: { mode: 'off', variant: 'any' } });
 });

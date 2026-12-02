@@ -21,7 +21,7 @@ function randomBoard(rng, density) {
 test('blast: registered, and every tiling spans exactly 8 cells', () => {
   assert(GENERATORS.blast, 'blast generator registered');
   eq(getMode('blast').generator, 'blast');
-  eq(getMode('nope').id, 'classic', 'unknown mode falls back to classic');
+  eq(getMode('nope').id, 'blast', 'unknown mode falls back to the default, Blast');
   assert(TILINGS.length > 10);
   for (const t of TILINGS) {
     const h = t.every((id) => getShape(id).h === 1 || id.startsWith('square') || id === 'rect-h');
@@ -146,23 +146,38 @@ test('game: blast streak survives misses, multiplies points and keeps its own be
   eq(settings.get('bestBlast'), g.score); eq(settings.get('best'), 999, 'classic best untouched');
 });
 
-test('game: blast reports colour wipes and ignores starting-board settings', async () => {
+test('game: blast reports colour wipes and passes starting-board settings with its own pieces and colours', async () => {
   const cells = new Uint8Array(64);
   for (let c = 0; c < 7; c++) cells[c] = 4; // row 0, one colour
   cells[20] = 2;
   const gen = scriptedGen({ cells, trays: [['single', 'single', 'single']] });
-  let prefsSeen = null;
-  const open = gen.opening; gen.opening = (prefs, ...rest) => { prefsSeen = prefs; return open(prefs, ...rest); };
+  let prefsSeen = null; let optsSeen = null;
+  const open = gen.opening; gen.opening = (prefs, seed, recent, generator, opts) => { prefsSeen = prefs; optsSeen = opts; return open(prefs, seed, recent, generator, opts); };
   const g = new Game({ gen, mode: 'blast' });
   await g.newGame({ seed: 2, opening: { mode: 'always', variant: 'any' } });
-  eq(prefsSeen.mode, 'off', 'blast always starts empty');
+  eq(prefsSeen.mode, 'always', 'blast uses the starting-board setting'); eq(optsSeen, { ownTrays: true, palette: 5 });
   const m = g.place(0, 0, 7); // piece colour 1 completes row 0
   eq(m.wiped, [4]); eq(m.points, 1 + 20 + 50);
 });
 
+test('game: blast starting boards use the blast pieces and 5 colours', async () => {
+  const { createSyncGen } = await import('../src/gen/service.js');
+  const { SHAPE_BY_ID } = await import('../src/core/shapes.js');
+  let special = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const g = new Game({ gen: createSyncGen(), mode: 'blast' });
+    await g.newGame({ seed, opening: { mode: 'always', variant: 'any' } });
+    if (g.opening.special) special++;
+    for (const v of g.cells) assert(v <= 5, 'board colour within the Blast palette');
+    for (const p of g.tray) { assert(p.color <= 5, 'tray colour within the Blast palette'); assert(SHAPE_BY_ID[p.shapeId], 'known shape'); }
+    assert(!g.over, 'a starting board is always playable');
+  }
+  assert(special >= 8, 'most "always" starts get a special board, got ' + special);
+});
+
 test('game: classic mode behaves exactly as before', async () => {
   const cells = boardFrom(['#######.', '........', '#######.', '........', '........', '........', '........', '........']);
-  const g = new Game({ gen: scriptedGen({ cells, trays: [['single', 'single', 'pair-v']] }) });
+  const g = new Game({ gen: scriptedGen({ cells, trays: [['single', 'single', 'pair-v']] }), mode: 'classic' });
   await g.newGame({ seed: 1 });
   eq(g.modeId, 'classic');
   const a = g.place(0, 0, 7); const miss = g.place(2, 4, 0);
@@ -207,7 +222,7 @@ test('game: a multi-line clear advances the Blast streak by its extra lines, aft
   const m = g.place(0, 0, 7);
   eq(m.lines, 2); eq(m.points, 1 + 60 * 1 + 50 * 1 + 300 * 1, 'scored at ×1 (a colour wipe and board clear too)');
   eq([m.combo, m.streakBonus], [2, 1], 'a double adds 2 to the streak');
-  const c = new Game({ gen: scriptedGen({ cells: boardFrom(rows), trays: [['single', 'single', 'single']] }) });
+  const c = new Game({ gen: scriptedGen({ cells: boardFrom(rows), trays: [['single', 'single', 'single']] }), mode: 'classic' });
   await c.newGame({ seed: 3 });
   eq(c.place(0, 0, 7).combo, 1, 'classic keeps +1 per clear');
 });

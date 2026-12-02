@@ -9,7 +9,7 @@ A mobile-first block puzzle on an 8×8 board, written in vanilla HTML, CSS and J
 - Keyboard: `1`–`3` select a piece, arrow keys aim, `Enter`/`Space` place, `Esc` cancels.
 - 30 themes, each with its own block material, environment, particles, motion and synthesized sound kit.
 - Optional starting boards (Settings → Game): Off, Random (the default, a 25% chance) or Always. You can also pick a variant: Scattered Start, Almost There or Corner Trouble.
-- **Blast mode** (Settings → Game → Game mode, or open the game with `?mode=blast`): a faster, more generous version built around quick clears and long combo streaks. See [Blast mode](#blast-mode) below.
+- **Blast mode** (the default; switch in Settings → Game → Game mode, or open the game with `?mode=blast` or `?mode=classic`): a faster, more generous version built around quick clears and long combo streaks. See [Blast mode](#blast-mode) below.
 - **Flow mode** (`?mode=flow`): Blast's scoring with a board-aware difficulty director that ramps up with your score until the run ends. See [Flow mode](#flow-mode) below.
 
 ## Blast mode
@@ -26,7 +26,7 @@ Classic is a slow, methodical puzzle. Blast is built for a steady stream of clea
 | Board Clear | Celebration only | 300 × streak |
 | Pieces | 27 | 37: the classic 27 plus the mirrored L's (J), the second Z and the four 5-cell big-L corners |
 | Colours | 7 | 5, so wipes actually happen |
-| Starting boards | Off / Random / Always | Always empty |
+| Starting boards | Off / Random / Always | Off / Random / Always, with Blast's own pieces and 5 colours (Flow always starts empty) |
 | Best score | `best` | Kept separately (`bestBlast`) |
 | Saving | – | The run is saved after every move and resumes on refresh |
 | Retry Last Tray | – | After game over: same board, same pieces, unranked (doesn't touch the best score) |

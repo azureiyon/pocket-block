@@ -8,7 +8,7 @@ export const DEFAULTS = {
   best: 0,
   bestBlast: 0,
   bestFlow: 0,
-  mode: 'classic',
+  mode: 'blast',
   theme: 'pastel',
   autoSwitch: false,
   animBg: true,
