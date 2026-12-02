@@ -198,7 +198,8 @@ export class App {
         this.audio.play('clear', { lines: move.lines });
       }
       if (move.combo >= 2) {
-        this.effects.combo(move);
+        // Blast and Flow: the score pop already shows "× N" and the HUD shows the streak.
+        if (!move.arcade) this.effects.combo(move);
         this.vfx.combo(move);
         this.later(() => this.audio.play('combo', { n: move.combo }), 140);
       }
