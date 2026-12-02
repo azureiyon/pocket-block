@@ -41,8 +41,8 @@ const DEFS = [
   ['rect-v', 'rect23', ['##', '##', '##']],
 ];
 
-// Extra orientations used only by Flow mode's generator. The classic, rhythm
-// and blast generators keep drawing from the original 27 above.
+// Extra orientations for Flow mode's generator (Blast uses some of them too, see
+// BLAST_SHAPE_IDS). The classic and rhythm generators keep drawing from the original 27.
 const FLOW_DEFS = [
   ['diag2-a', 'diag2', ['#.', '.#']],
   ['diag2-b', 'diag2', ['.#', '#.']],
@@ -71,6 +71,11 @@ export const ALL_SHAPES = [...SHAPES, ...FLOW_EXTRA_SHAPES];
 export const SHAPE_BY_ID = Object.fromEntries(ALL_SHAPES.map((s) => [s.id, s]));
 export const SHAPE_IDS = SHAPES.map((s) => s.id);
 export const FLOW_SHAPE_IDS = ALL_SHAPES.map((s) => s.id);
+// Blast draws from the classic 27 plus the mirror and rotation orientations it was missing:
+// the four J's (mirrored L's), the second Z, and the four 5-cell big-L corners. Diagonals
+// stay Flow-only: they don't help finish rows.
+export const BLAST_EXTRA_IDS = ['j-a', 'j-b', 'j-c', 'j-d', 'z-h', 'z-v', 'bigl-a', 'bigl-b', 'bigl-c', 'bigl-d'];
+export const BLAST_SHAPE_IDS = [...SHAPE_IDS, ...BLAST_EXTRA_IDS];
 
 export function getShape(id) {
   const s = SHAPE_BY_ID[id];

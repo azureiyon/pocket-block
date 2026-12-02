@@ -3,7 +3,8 @@
 // Where the rhythm generator paces build-up and tension, this one is built
 // for a steady stream of clears and long combo streaks:
 //
-// 1. Shape weights lean towards pieces that finish lines (4- and 5-long
+// 1. Shapes: the classic 27 plus the J's, the second Z and the big-L corners.
+//    Shape weights lean towards pieces that finish lines (4- and 5-long
 //    bars, 2x2, 2x3, 3x3) and away from awkward ones (zigzags, T's), with
 //    light recency damping so trays still vary. Twins are common.
 // 2. About 16 candidate trays are drafted: weighted random draws, twins,
@@ -21,7 +22,7 @@
 // 5. Generosity eases off slowly over a long game (by tray count, not
 //    score), so a run does eventually end. Nothing guarantees a clear.
 
-import { SHAPE_IDS, getShape } from './shapes.js';
+import { BLAST_SHAPE_IDS as SHAPE_IDS, getShape } from './shapes.js';
 import { placementsOf, fits, applyPlacement, findSequence, popcount } from './rules.js';
 import { features, quality, contact } from './boardeval.js';
 import { generateTray, RECENT_LIMIT } from './generator.js';
@@ -39,7 +40,7 @@ const EASE_FLOOR = 0.55;
 // Per-family appeal for fast clearing.
 export const FAMILY_WEIGHT = {
   single: 0.45, pair: 0.9, line3: 1.1, line4: 1.55, line5: 1.5, square2: 1.35, square3: 1.05,
-  corner: 0.85, l4: 0.75, t: 0.5, zigzag: 0.35, rect23: 1.3,
+  corner: 0.85, l4: 0.75, t: 0.5, zigzag: 0.35, rect23: 1.3, bigl: 0.7,
 };
 const CHUNKY = new Set(['line4', 'line5', 'square2', 'square3', 'rect23']);
 

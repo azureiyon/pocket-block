@@ -5,7 +5,7 @@ import { GENERATORS } from '../src/core/generators.js';
 import { MODES, getMode, wipedColors, bestKey, BLAST_LINE_POINTS, BLAST_STREAK_WINDOW } from '../src/core/modes.js';
 import { createRng } from '../src/core/rng.js';
 import { occFromCells, findSequence } from '../src/core/rules.js';
-import { SHAPE_IDS, getShape } from '../src/core/shapes.js';
+import { BLAST_SHAPE_IDS as SHAPE_IDS, getShape } from '../src/core/shapes.js';
 import { Game } from '../src/core/game.js';
 import { Settings } from '../src/core/settings.js';
 import { createSyncGen } from '../src/gen/service.js';
@@ -187,4 +187,14 @@ test('game: blast full games with the real generator stay solvable at refill', a
   }
   report(`blast: 6 naive games, ${moves} moves, ${clears} clearing moves, longest streak ${maxCombo}, ${unsolvable} unsolvable trays`);
   eq(unsolvable, 0);
+});
+
+test('blast: draws mirrored and rotated pieces the classic pool lacks', () => {
+  for (const id of ['j-a', 'j-b', 'j-c', 'j-d', 'z-h', 'z-v', 'bigl-a', 'bigl-b', 'bigl-c', 'bigl-d']) assert(SHAPE_IDS.includes(id), id);
+  assert(!SHAPE_IDS.includes('diag2-a'), 'diagonals stay Flow-only');
+  const seen = new Set();
+  for (let k = 0; k < 300; k++) for (const id of generateBlastTray(0, 0, [], createRng(500 + k), { trayIndex: 5 }).ids) seen.add(id);
+  const extras = ['j-a', 'j-b', 'j-c', 'j-d', 'z-h', 'z-v', 'bigl-a', 'bigl-b', 'bigl-c', 'bigl-d'].filter((id) => seen.has(id));
+  report(`blast: ${seen.size} distinct shapes in 300 empty-board trays, ${extras.length}/10 new ones`);
+  assert(extras.length >= 8, 'new pieces actually appear');
 });

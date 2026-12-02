@@ -24,6 +24,7 @@ Classic is a slow, methodical puzzle. Blast is built for a steady stream of clea
 | Blocks placed | 5 each | 1 each |
 | Colour Wipe | – | Clearing the last blocks of a colour already on the board: 50 × streak per colour |
 | Board Clear | Celebration only | 300 × streak |
+| Pieces | 27 | 37: the classic 27 plus the mirrored L's (J), the second Z and the four 5-cell big-L corners |
 | Colours | 7 | 5, so wipes actually happen |
 | Starting boards | Off / Random / Always | Always empty |
 | Best score | `best` | Kept separately (`bestBlast`) |
