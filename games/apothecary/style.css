@@ -1,5 +1,5 @@
 :root {
-  --ink: #2c2340; --paper: #fff8ee; --paper-2: #f6ead8; --teal: #5fd3c2; --teal-dk: #2f9e94;
+  --ink: #2c2340; --paper: #fff8ee; --paper-2: #f6ead8; --teal: #f0bd5c; --teal-dk: #b8822f;
   --plum: #6d4a73; --gold: #f3c86a; --muted: #8a7a92; --lack: #d9607a;
   font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif;
 }
@@ -9,16 +9,16 @@ canvas#world { position: fixed; inset: 0; width: 100vw; height: 100vh; display: 
 #hud { position: fixed; left: 0; right: 0; top: 0; padding: max(10px, env(safe-area-inset-top)) 12px 0; pointer-events: none; display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .top { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .pill { background: rgba(255, 248, 238, .94); border-radius: 999px; padding: 6px 12px; font-weight: 800; font-size: 14px; box-shadow: 0 2px 0 rgba(44, 35, 64, .25); display: flex; align-items: center; gap: 6px; }
-.pill.place { background: var(--ink); color: #d9fff8; }
+.pill.place { background: var(--ink); color: #f8d983; }
 i.coin { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff2b8, var(--gold) 55%, #c8923a); box-shadow: inset 0 0 0 1.5px #b07a2a; vertical-align: -2px; margin-left: 2px; }
 #spells { display: flex; gap: 6px; }
-.chip { background: var(--teal); color: #10302c; font-weight: 800; font-size: 12px; border-radius: 999px; padding: 3px 10px; }
+.chip { background: var(--teal); color: #3a2410; font-weight: 800; font-size: 12px; border-radius: 999px; padding: 3px 10px; }
 #hint { max-width: 420px; text-align: center; font-size: 13px; font-weight: 700; color: #fff8ee; background: rgba(44, 35, 64, .62); padding: 5px 12px; border-radius: 12px; }
 #controls { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 16px max(16px, env(safe-area-inset-bottom)); display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; pointer-events: none; }
 #controls button { pointer-events: auto; }
 button { font: inherit; font-weight: 800; border: 0; cursor: pointer; color: var(--ink); }
 button.round { width: 58px; height: 58px; border-radius: 20px; background: var(--paper); box-shadow: 0 3px 0 rgba(44, 35, 64, .35); font-size: 13px; }
-#btn-act { flex: 1; max-width: 260px; margin: 0 auto; min-height: 58px; border-radius: 20px; background: var(--teal); color: #0f2f2b; font-size: 17px; box-shadow: 0 4px 0 var(--teal-dk); animation: pop .18s ease-out; }
+#btn-act { flex: 1; max-width: 260px; margin: 0 auto; min-height: 58px; border-radius: 20px; background: var(--teal); color: #3a2410; font-size: 17px; box-shadow: 0 4px 0 var(--teal-dk); animation: pop .18s ease-out; }
 #btn-act[hidden] { display: block; visibility: hidden; }
 button:active { transform: translateY(2px); box-shadow: none !important; }
 @keyframes pop { from { transform: scale(.9); } to { transform: scale(1); } }
@@ -44,7 +44,7 @@ button:active { transform: translateY(2px); box-shadow: none !important; }
 .done { font-weight: 800; color: var(--teal-dk); font-size: 13px; padding: 0 6px; }
 img.ic { width: 44px; height: 44px; flex: none; }
 .needs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
-.need { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 800; padding: 1px 6px 1px 2px; border-radius: 999px; background: #eefaf7; color: var(--teal-dk); }
+.need { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 800; padding: 1px 6px 1px 2px; border-radius: 999px; background: #fbf1dc; color: var(--teal-dk); }
 .need.lack { background: #fdeef2; color: var(--lack); }
 .need img { width: 18px; height: 18px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }

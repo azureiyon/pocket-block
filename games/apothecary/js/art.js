@@ -1,4 +1,4 @@
-// Fleuros' Apothecary: all drawing, in plain canvas. World units are pixels at zoom 1.
+// Argentum's Apothecary: all drawing, in plain canvas. World units are pixels at zoom 1.
 import { ITEMS, RECIPES } from './data.js';
 
 const TAU = Math.PI * 2;
@@ -22,107 +22,131 @@ function glow(c, x, y, r, col, a = 1) {
   c.save(); c.globalAlpha *= a; c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); c.restore();
 }
 
-// ---------------------------------------------------------------- Fleuros
-const F = {
-  skin: '#fde8e1', hair: '#262b58', hairHi: '#3d4c94', silver: '#e8edf7', silverSh: '#b7c1dc',
-  ear: '#5ccdbf', earIn: '#24606b', antler: '#17151f', teal: '#5fd3c2', tealDk: '#2f9e94',
-  coat: '#23203a', coatHi: '#36315a', cream: '#ebe7f2', shirt: '#79dccb', pants: '#22243c', boot: '#3a3f8e', eye: '#3fd6c6',
+// ---------------------------------------------------------------- Argentum
+const G = {
+  skin: '#fbe9e2', hair: '#ece4dc', hairSh: '#cbbdb0', hairLn: '#8e7f74', eye: '#d9622b',
+  horn: '#e0a83a', hornSh: '#a8701f', hornHi: '#f8d983', black: '#28282d', blackHi: '#3e3e46',
+  cream: '#f1e9e2', creamSh: '#d6cbc2', gold: '#e3b04b', goldDk: '#b4802a', rust: '#9a4a22', amber: '#e7b45c',
+  flower: '#e0642e', diamond: '#2b2b30',
 };
-
-function fleurosTail(c, t, moving) {
-  const sway = Math.sin(t * (moving ? 7 : 2.4)) * (moving ? 2.6 : 1.6);
-  const tip = [-15 + sway, -37];
-  const path = [[-3, -13], [-12, -11], [-19, -17], [-19.5 + sway * 0.4, -27], tip];
-  c.save();
-  c.beginPath(); c.moveTo(-3, -13);
-  c.bezierCurveTo(-14, -9, -21, -18, -19 + sway * 0.4, -27); c.quadraticCurveTo(-18 + sway * 0.7, -33, tip[0], tip[1]);
-  c.strokeStyle = F.antler; c.lineWidth = 1.7; c.lineCap = 'round'; c.stroke();
-  // twig spurs along the branch
-  line(c, [[-12.5, -11], [-13.5, -8.5]], F.antler, 1); line(c, [[-19, -21], [-22, -22]], F.antler, 1);
-  line(c, [[-18.5 + sway * 0.5, -30], [-16 + sway * 0.5, -31]], F.antler, 1);
-  flower6(c, -17, -14.5, 3.4, F.teal, '#1d4a50', 0.3);
-  ell(c, -9, -10.5, 1.1, 1.1, '#f4dfe8');
-  // the fluffy tuft at the tip: navy fading to silver
-  c.translate(tip[0], tip[1]); c.rotate(-0.5 + sway * 0.05);
-  const g = c.createLinearGradient(0, 0, 0, -12); g.addColorStop(0, F.hair); g.addColorStop(0.55, F.hairHi); g.addColorStop(1, F.silver);
-  c.fillStyle = g;
-  for (const [dx, rot, len] of [[-2, -0.35, 11], [0, 0, 13], [2, 0.4, 10]]) {
-    c.save(); c.rotate(rot); c.beginPath(); c.moveTo(dx - 2.2, 0); c.quadraticCurveTo(dx - 3, -len * 0.6, dx, -len); c.quadraticCurveTo(dx + 3, -len * 0.6, dx + 2.2, 0); c.closePath(); c.fill(); c.restore();
-  }
-  c.restore();
-  return path;
+function flower4(c, x, y, r, col) {
+  c.fillStyle = col;
+  for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; c.beginPath(); c.ellipse(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.5, r * 0.36, a, 0, TAU); c.fill(); }
+  ell(c, x, y, r * 0.22, r * 0.22, '#ffd58a');
+}
+function diamondCharm(c, x, y, len, s, t, k) {
+  const sw = Math.sin(t * 2.2 + k) * 0.8;
+  line(c, [[x, y], [x + sw, y + len]], '#5a4a3a', 0.45);
+  poly(c, [[x + sw, y + len], [x + sw + s * 0.6, y + len + s], [x + sw, y + len + s * 2.1], [x + sw - s * 0.6, y + len + s]], G.diamond);
 }
 
-export function drawFleuros(c, x, y, t, face = 1, moving = false, opts = {}) {
+function argentumTail(c, t, moving) {
+  const sway = Math.sin(t * (moving ? 6.5 : 2)) * (moving ? 2.2 : 1.4);
+  const tip = [-27 + sway * 0.4, -10 + sway];
+  const draw = (w, col) => { c.beginPath(); c.moveTo(-2, -13); c.bezierCurveTo(-14, -11, -18, 0, -23, -2); c.quadraticCurveTo(-27, -4, tip[0], tip[1]); c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.stroke(); };
+  draw(5.4, G.hairLn); draw(4, '#ece2da');
+  // feathery fins along the tail, cream with gold
+  for (const [x, y, r, a] of [[-11, -12, 4.2, -2.2], [-17, -6, 3.6, -2.6]]) {
+    c.save(); c.translate(x, y); c.rotate(a); const g = c.createLinearGradient(0, 0, r * 2, 0); g.addColorStop(0, '#efe6de'); g.addColorStop(1, G.amber);
+    c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(r, -r * 0.9, r * 2.2, -r * 0.3); c.quadraticCurveTo(r * 1.4, r * 0.2, r * 1.8, r * 0.5); c.quadraticCurveTo(r, r * 0.5, 0, 0); c.fill(); c.restore();
+  }
+  poly(c, [[-15, -9.5], [-13.8, -8.2], [-15, -6.8], [-16.2, -8.2]], G.diamond);
+  poly(c, [[-21.5, -1.8], [-20.6, -0.6], [-21.5, 0.6], [-22.4, -0.6]], G.diamond);
+  flower4(c, -8, -12.6, 2.2, G.flower);
+  // the gold fan at the tip
+  c.save(); c.translate(tip[0], tip[1]); c.rotate(-0.9 + sway * 0.04);
+  const g = c.createLinearGradient(0, 0, 0, -12); g.addColorStop(0, '#efe6de'); g.addColorStop(0.5, G.amber); g.addColorStop(1, '#c77a2c');
+  c.fillStyle = g; c.beginPath(); c.moveTo(-1.5, 0); c.quadraticCurveTo(-8, -6, -6, -12); c.quadraticCurveTo(-3, -9, -1, -11.5); c.quadraticCurveTo(1, -8, 4, -11); c.quadraticCurveTo(5, -4, 1.5, 0); c.closePath(); c.fill();
+  c.restore();
+}
+
+function horn(c, s, t) {
+  // s = 1 for the near horn, -1 for the far one (mirrored, a little smaller)
+  c.save(); c.scale(s, 1);
+  const k = s > 0 ? 1 : 0.9;
+  const path = () => { c.beginPath(); c.moveTo(4, -44); c.quadraticCurveTo(11.5 * k, -45, 11.5 * k, -50); c.quadraticCurveTo(11.5 * k, -54, 13 * k, -57 * k); };
+  path(); c.strokeStyle = G.hornSh; c.lineWidth = 3.4; c.lineCap = 'round'; c.stroke();
+  path(); c.strokeStyle = G.horn; c.lineWidth = 2.4; c.stroke();
+  c.beginPath(); c.moveTo(6, -45); c.quadraticCurveTo(10.5 * k, -46, 10.8 * k, -50); c.strokeStyle = G.hornHi; c.lineWidth = 0.8; c.stroke();
+  line(c, [[11.4 * k, -51], [8.6 * k, -53.5]], G.horn, 1.5);
+  c.restore();
+  diamondCharm(c, 11.6 * k * s, -48.5, 4, 1.3, t, s);
+  flower4(c, 12.2 * k * s, -46.5, 1.8, G.flower);
+}
+
+export function drawArgentum(c, x, y, t, face = 1, moving = false, opts = {}) {
   const ph = t * 11;
   const step = moving ? Math.sin(ph) : 0;
   const bob = moving ? Math.abs(Math.sin(ph)) * 1.3 : Math.sin(t * 2.2) * 0.45;
   c.save(); c.translate(x, y);
-  shadow(c, 0, 0, 11);
+  shadow(c, 0, 0, 12);
   if (opts.glow) glow(c, 0, -22, 34, opts.glow, 0.5);
   c.scale(face, 1);
-  fleurosTail(c, t, moving);
+  argentumTail(c, t, moving);
   c.translate(0, -bob);
-  // legs and boots
+  // long coattails, rust fading to gold, behind the legs
+  const cape = c.createLinearGradient(0, -17, 0, -1); cape.addColorStop(0, G.rust); cape.addColorStop(1, G.amber);
+  const flare = Math.sin(t * 2.5) * 0.6 + step * 0.8;
+  poly(c, [[-7, -17], [7, -17], [11 + flare, -1.5], [-12 - flare, -1.5]], cape);
+  // legs: black trousers into tall cream boots with gold trim
   for (const [lx, s] of [[-5, step], [1, -step]]) {
     const lift = Math.max(0, s) * 1.6;
-    rr(c, lx, -12 - lift, 4, 8, 1.5); c.fillStyle = F.pants; c.fill();
-    rr(c, lx - 0.6, -5.5 - lift, 5.4, 5, 1.8); c.fillStyle = F.boot; c.fill();
-    c.fillStyle = F.teal; c.fillRect(lx - 0.4, -1.3 - lift, 5, 0.9);
+    rr(c, lx, -13 - lift, 4, 6, 1.4); c.fillStyle = G.black; c.fill();
+    rr(c, lx - 0.3, -8 - lift, 4.6, 7, 1.6); c.fillStyle = G.cream; c.fill();
+    poly(c, [[lx + 4.3, -2.8 - lift], [lx + 6.4, -0.6 - lift], [lx - 0.3, -0.6 - lift], [lx - 0.3, -2.8 - lift]], G.cream);
+    line(c, [[lx, -3.2 - lift], [lx + 2.2, -4.6 - lift], [lx + 4.3, -3.2 - lift]], G.gold, 0.8);
   }
-  // back sleeve
-  c.save(); c.translate(-7, -23); c.rotate(0.12 - step * 0.18);
-  poly(c, [[-2, 0], [3, 0], [3.5, 9], [-5, 9]], F.coat); ell(c, -0.6, 9.6, 1.6, 1.4, F.skin); c.restore();
-  // coat
-  poly(c, [[-8, -24], [8, -24], [11, -9], [-11, -9]], F.coat);
-  poly(c, [[-11, -9], [-3.5, -9], [-3, -16], [-9.4, -16]], F.cream);
-  poly(c, [[-3, -24], [4.5, -24], [5, -14], [-3, -14]], '#1b1a29');
-  poly(c, [[-1.5, -24], [4.5, -24], [4.5, -18], [-1, -19]], F.shirt);
-  line(c, [[-3, -24], [-3.6, -9]], F.teal, 1.3); line(c, [[4.8, -24], [5.6, -9]], F.teal, 1.3);
-  c.fillStyle = F.cream; c.fillRect(-7.6, -16.6, 14.6, 3.2);
-  line(c, [[-7.4, -15], [7, -15]], '#2b2b3e', 0.6);
-  ell(c, 2.5, -15, 1.8, 1.8, F.tealDk); line(c, [[2.5, -13.4], [2.2, -10.5]], F.teal, 0.9);
-  // front sleeve, wide, swinging
-  c.save(); c.translate(7, -23); c.rotate(-0.1 + step * 0.2);
-  poly(c, [[-3, 0], [2, 0], [5, 9], [-3.5, 9]], F.coat); line(c, [[-3.5, 9], [5, 9]], F.cream, 1.2);
-  ell(c, 1, 10.2, 1.7, 1.5, F.skin); c.restore();
-  // neck and choker
-  c.fillStyle = F.skin; c.fillRect(-1.5, -27.5, 4, 4);
-  c.fillStyle = '#121019'; c.fillRect(-1.8, -26, 4.6, 1.3); ell(c, 0.5, -24.6, 0.9, 0.9, F.teal);
-  // hair, back mass and long locks
-  ell(c, -1, -37, 12.2, 11.2, F.hair);
-  poly(c, [[-11, -38], [-8, -38], [-6, -24.5], [-10.5, -26]], F.hair);
-  line(c, [[-9.5, -33], [-8.4, -26.5]], F.hairHi, 0.8);
-  // antlers, then ears over their base
-  line(c, [[-5, -45], [-7.5, -51], [-8.5, -57]], F.antler, 1.7); line(c, [[-7.2, -51.5], [-11, -53.5]], F.antler, 1.2);
-  line(c, [[5, -46], [6.2, -52], [5.6, -58]], F.antler, 1.7); line(c, [[6.1, -52.5], [9.6, -55]], F.antler, 1.2);
-  poly(c, [[-11.5, -42], [-8.5, -52], [-3.5, -45]], F.ear); poly(c, [[-9.6, -43.5], [-8.3, -49], [-5.6, -45]], F.earIn);
-  poly(c, [[2.5, -46], [7.5, -53.5], [10.5, -42.5]], F.ear); poly(c, [[4.6, -46], [7.3, -50.6], [8.8, -44]], F.earIn);
+  // back sleeve (cream, gold cross straps) with a gold claw
+  c.save(); c.translate(-7, -23); c.rotate(0.1 - step * 0.18);
+  rr(c, -2.6, 0, 4.6, 10, 2); c.fillStyle = G.creamSh; c.fill();
+  line(c, [[-2.4, 4], [1.8, 6.5]], G.gold, 0.7); line(c, [[1.8, 4], [-2.4, 6.5]], G.gold, 0.7);
+  ell(c, -0.3, 10.8, 1.5, 1.4, G.skin); poly(c, [[-1, 11.6], [0.4, 11.6], [-0.3, 13.6]], G.gold); c.restore();
+  // torso: black top and corset, cream ruffle on one shoulder
+  rr(c, -7, -25, 14, 13, 3); c.fillStyle = G.black; c.fill();
+  rr(c, -7.4, -17, 14.8, 5.5, 1.5); c.fillStyle = '#1e1e22'; c.fill();
+  rr(c, -1.6, -16, 3.2, 2.4, 0.6); c.strokeStyle = G.gold; c.lineWidth = 0.7; c.stroke();
+  line(c, [[-6.5, -24.5], [5, -12.5]], G.gold, 1.1);
+  for (const [rx, ry] of [[-6.4, -24], [-7.4, -21.6], [-6.8, -19.4]]) { c.beginPath(); c.ellipse(rx, ry, 3, 1.8, -0.4, 0, TAU); c.fillStyle = G.cream; c.fill(); c.strokeStyle = G.creamSh; c.lineWidth = 0.5; c.stroke(); }
+  flower4(c, -4.6, -22, 1.4, G.flower);
+  // front sleeve
+  c.save(); c.translate(6.5, -23); c.rotate(-0.08 + step * 0.2);
+  rr(c, -2.4, 0, 5, 10.5, 2); c.fillStyle = G.cream; c.fill();
+  line(c, [[-2.2, 4.5], [2.4, 7]], G.gold, 0.8); line(c, [[2.4, 4.5], [-2.2, 7]], G.gold, 0.8);
+  ell(c, 0.2, 11.3, 1.6, 1.5, G.skin); poly(c, [[-0.6, 12], [1, 12], [0.4, 14.4]], G.gold); poly(c, [[0.9, 11.6], [2, 11.4], [1.9, 13.6]], G.gold); c.restore();
+  // high black collar with a gold brooch
+  rr(c, -2, -29, 5, 5, 1.2); c.fillStyle = G.black; c.fill();
+  ell(c, 0.6, -24.5, 1.5, 1.5, G.gold); ell(c, 0.6, -24.5, 0.8, 0.8, '#c2552a');
+  diamondCharm(c, 0.6, -23, 1.6, 0.9, t, 3);
+  // hair back mass and long locks
+  ell(c, -0.5, -36.5, 12, 11, G.hair);
+  poly(c, [[-11, -37], [-7.5, -37], [-6, -26], [-9.5, -27.5]], G.hair);
+  line(c, [[-9.8, -33], [-8.6, -27.5]], G.hairSh, 0.7);
+  // horns: far one first
+  horn(c, -1, t);
   // face
-  ell(c, 1.5, -33.5, 8.6, 8.4, F.skin);
-  // fringe
-  c.fillStyle = F.hair; c.beginPath();
-  c.moveTo(-9, -36); c.quadraticCurveTo(-6, -46, 3, -45); c.quadraticCurveTo(11, -44, 10.5, -35);
-  c.lineTo(9.2, -31); c.lineTo(7.4, -36); c.lineTo(5.5, -31.5); c.lineTo(3.6, -36.5); c.lineTo(1.4, -31); c.lineTo(-0.6, -36.5); c.lineTo(-3.5, -32); c.lineTo(-5.5, -36); c.closePath(); c.fill();
-  line(c, [[1, -43], [4, -38]], F.hairHi, 0.9); line(c, [[-4, -42], [-2.5, -38]], F.hairHi, 0.7);
-  // silver tuft on top
-  c.fillStyle = F.silver; c.beginPath(); c.moveTo(-6, -43); c.quadraticCurveTo(-4, -50, 1.5, -48.5); c.quadraticCurveTo(6, -50, 6.5, -44.5); c.quadraticCurveTo(2, -42.5, -6, -43); c.fill();
-  line(c, [[-2, -46.5], [0, -44]], F.silverSh, 0.8); line(c, [[3, -47.5], [3.4, -44.2]], F.silverSh, 0.8);
-  // front side lock
-  poly(c, [[8.4, -38], [10.6, -37], [10.4, -27], [8.8, -25.5]], F.hair);
-  // eyes (blink now and then)
-  const blink = (t % 4.3) > 4.17;
-  for (const [ex, near] of [[0.4, false], [5.6, true]]) {
-    if (blink) { line(c, [[ex - 1.6, -32.4], [ex + 1.6, -32.4]], '#1d3a4a', 0.8); continue; }
-    ell(c, ex, -32.6, near ? 1.9 : 1.6, 2.5, '#1d3a4a');
-    ell(c, ex, -32.1, near ? 1.5 : 1.2, 1.9, F.eye);
-    ell(c, ex + 0.5, -33.4, 0.55, 0.55, '#ffffff');
+  ell(c, 1.5, -33.5, 8.6, 8.4, G.skin);
+  // the visible eye: half-lidded, amber, a little smug
+  const blink = (t % 4.6) > 4.48;
+  if (blink) line(c, [[-0.6, -32.4], [3, -32.2]], '#6b3a2a', 0.8);
+  else {
+    ell(c, 1.2, -32.3, 1.8, 1.9, '#fff7f0');
+    ell(c, 1.5, -32, 1.3, 1.6, G.eye); ell(c, 1.6, -31.8, 0.55, 0.9, '#5a2414'); ell(c, 2.1, -32.6, 0.45, 0.45, '#ffffff');
+    c.fillStyle = G.skin; c.fillRect(-1, -35, 4.6, 2.3);
+    line(c, [[-0.8, -33.1], [1.4, -33.6], [3.6, -33]], '#6b3a2a', 0.8);
   }
-  c.save(); c.globalAlpha = 0.45; ell(c, -1.5, -29.8, 1.8, 0.9, '#ff9fb2'); ell(c, 7.3, -29.8, 1.8, 0.9, '#ff9fb2'); c.restore();
-  c.beginPath(); c.arc(4, -29.6, 1, 0.2, Math.PI - 0.2); c.strokeStyle = '#a0505f'; c.lineWidth = 0.6; c.stroke();
-  // flowers in his hair
-  flower6(c, 7.8, -43.5, 4, F.teal, '#1d4a50', 0.2);
-  flower6(c, -6.5, -41, 2, '#f4e6ee', '#d6a3b8', 0.5);
+  c.save(); c.globalAlpha = 0.35; ell(c, -1.2, -29.6, 1.7, 0.8, '#ff9f9f'); c.restore();
+  c.beginPath(); c.moveTo(2.4, -29.2); c.quadraticCurveTo(4.2, -28.4, 5.6, -29.6); c.strokeStyle = '#7a4036'; c.lineWidth = 0.6; c.stroke();
+  // fringe: a big swoop that hides the other eye
+  c.fillStyle = G.hair; c.beginPath();
+  c.moveTo(-9.5, -35.5); c.quadraticCurveTo(-7, -46, 2, -45.5); c.quadraticCurveTo(11.5, -45, 10.8, -34);
+  c.quadraticCurveTo(10.4, -28.5, 8.6, -26.5); c.quadraticCurveTo(7.6, -30, 4.4, -34.6); c.quadraticCurveTo(3.4, -36, 1.6, -36.6);
+  c.lineTo(0.2, -34.8); c.lineTo(-1.6, -37); c.lineTo(-3.6, -34.2); c.lineTo(-5.4, -37.4); c.closePath(); c.fill();
+  c.strokeStyle = G.hairSh; c.lineWidth = 0.7;
+  for (const p of [[[2, -44], [6, -38], [7.6, -31]], [[-2, -43.5], [-1, -39]], [[6, -44], [9, -37]]]) { c.beginPath(); p.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py))); c.stroke(); }
+  // wispy strands sticking out
+  line(c, [[-9.5, -40], [-12.5, -42]], G.hair, 1.1); line(c, [[10.5, -40], [13, -41.5]], G.hair, 1); line(c, [[-10.5, -35], [-13, -34]], G.hair, 1);
+  // near horn last, over the hair
+  horn(c, 1, t);
   c.restore();
 }
 
@@ -290,7 +314,7 @@ export function iconURL(kind, id, px = 44) {
   if (kind === 'item') drawItem(c, id, 12, 13, 1);
   else if (kind === 'potion') drawPotion(c, id, 12, 12.5, 0.92);
   else if (kind === 'fam') drawFamiliar(c, FAM_KIND[id] || id, 12, 21, 1.2);
-  else if (kind === 'fleuros') { c.translate(12, 23); c.scale(0.36, 0.36); drawFleuros(c, 0, 26, 0.3, 1, false); }
+  else if (kind === 'hero') { c.translate(12, 23); c.scale(0.36, 0.36); drawArgentum(c, 0, 26, 0.3, 1, false); }
   const url = cv.toDataURL(); iconCache.set(key, url); return url;
 }
 const FAM_KIND = { pip: 'frog', lumen: 'moth', tuft: 'owl', cinder: 'salamander' };
@@ -471,16 +495,16 @@ export function paintStreet(c, W, H) {
   while (x < W) { const w = 96 + (k % 3) * 16; spans.push([x, w, k++]); x += w; }
   for (const [fx, fw, kk] of spans) {
     const ours = kk < 0;
-    c.fillStyle = ours ? '#2c2f52' : cols[kk % cols.length]; c.fillRect(fx, 0, fw, 96);
-    poly(c, [[fx - 2, 18], [fx + fw / 2, -10], [fx + fw + 2, 18]], ours ? '#5fd3c2' : ['#c0634d', '#6a8fb0', '#8a6b9a'][kk % 3]);
+    c.fillStyle = ours ? '#2a2a30' : cols[kk % cols.length]; c.fillRect(fx, 0, fw, 96);
+    poly(c, [[fx - 2, 18], [fx + fw / 2, -10], [fx + fw + 2, 18]], ours ? '#e3b04b' : ['#c0634d', '#6a8fb0', '#8a6b9a'][kk % 3]);
     c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(fx, 88, fw, 8); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(fx, 0, 1.5, 96);
     if (!ours && fw >= 70) for (const wx of [fx + 14, fx + fw - 38]) { rr(c, wx, 34, 24, 22, 3); c.fillStyle = '#ffe9b0'; c.fill(); c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(wx + 11, 34, 2, 22); ell(c, wx + 12, 60, 14, 4, '#7fb06a'); for (let f = 0; f < 4; f++) ell(c, wx + 2 + f * 7, 58, 2.2, 2.2, ['#ff9fb2', '#fff', '#ffd36b', '#b79cf0'][f]); }
     if (!ours && fw >= 70) { rr(c, fx + fw / 2 - 11, 54, 22, 42, 5); c.fillStyle = 'rgba(80,50,40,.55)'; c.fill(); }
     if (ours) {
       rr(c, fx + 12, 30, 34, 30, 4); c.fillStyle = '#ffe2a0'; c.fill(); rr(c, fx + fw - 46, 30, 34, 30, 4); c.fill();
       for (let p = 0; p < 3; p++) drawPotion(c, ['mending', 'glow', 'jade'][p], fx + 20 + p * 9, 52, 0.45);
-      rr(c, fx + fw / 2 - 44, 8, 88, 17, 5); c.fillStyle = '#1b1d36'; c.fill(); c.strokeStyle = '#5fd3c2'; c.lineWidth = 1.2; c.stroke();
-      c.fillStyle = '#bff5ec'; c.font = 'bold 7.5px ui-rounded, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText("FLEUROS' APOTHECARY", fx + fw / 2, 17);
+      rr(c, fx + fw / 2 - 48, 8, 96, 17, 5); c.fillStyle = '#1e1e22'; c.fill(); c.strokeStyle = '#e3b04b'; c.lineWidth = 1.2; c.stroke();
+      c.fillStyle = '#f8d983'; c.font = 'bold 7px ui-rounded, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText("ARGENTUM'S APOTHECARY", fx + fw / 2, 17);
       rr(c, fx + fw / 2 - 18, 40, 36, 56, 6); c.fillStyle = '#5a3c60'; c.fill(); rr(c, fx + fw / 2 - 14, 44, 28, 52, 4); c.fillStyle = '#7a5280'; c.fill();
       ell(c, fx + fw / 2 + 8, 72, 1.6, 1.6, '#f3c86a');
     }

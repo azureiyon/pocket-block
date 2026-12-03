@@ -1,6 +1,6 @@
-# Fleuros' Apothecary (prototype)
+# Argentum's Apothecary (prototype)
 
-A cozy fantasy shop game: gather reagents, brew potions, sell them at the counter, and spend the coins on upgrades, new recipes and magic familiars.
+A cozy fantasy shop game starring Argentum, a merchant dragon: gather reagents, brew potions, sell them at the counter, and spend the coins on upgrades, new recipes and magic familiars.
 
 Run it: `node tools/serve.js 8080` from the repo root, then open http://localhost:8080/games/apothecary/
 
@@ -20,5 +20,3 @@ Familiars: Pip the frog (runs the counter), Lumen the moth (gathers), Tuft the o
 
 Progress saves to localStorage. Tuning lives in `js/data.js`. Console helpers: `__apothecary.coins(500)`, `__apothecary.give('ixia', 5)`, `__apothecary.reset()`.
 
-## Credits
-Fleuros: character design by mewlatte, species by hiccnata. Drawn here as a chibi sprite in code.

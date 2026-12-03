@@ -1,8 +1,8 @@
-// Fleuros' Apothecary: a cozy gather / brew / sell / upgrade loop.
+// Argentum's Apothecary: a cozy gather / brew / sell / upgrade loop.
 import { ITEMS, ITEM_IDS, RECIPES, RECIPE_IDS, UPGRADES, UPGRADE_IDS, FAMILIARS, FAMILIAR_IDS, TIMING } from './data.js';
 import * as A from './art.js';
 
-const SAVE_KEY = 'fleurosApothecary.v1';
+const SAVE_KEY = 'argentumApothecary.v1';
 const $ = (id) => document.getElementById(id);
 const cv = $('world'); const ctx = cv.getContext('2d');
 
@@ -340,7 +340,7 @@ function render() {
 
   const sprites = [];
   const add = (y, fn) => sprites.push({ y, fn });
-  add(S.py, () => A.drawFleuros(ctx, S.px, S.py, t, S.face, P.moving, { glow: S.scene === 'garden' && inForest(S.py) ? 'rgba(255,230,160,.9)' : spellOn('swift') ? 'rgba(127,224,255,.8)' : null }));
+  add(S.py, () => A.drawArgentum(ctx, S.px, S.py, t, S.face, P.moving, { glow: S.scene === 'garden' && inForest(S.py) ? 'rgba(255,230,160,.9)' : spellOn('swift') ? 'rgba(127,224,255,.8)' : null }));
 
   if (S.scene === 'shop') {
     A.drawShelfStock(ctx, 104, 32, 86, S.stock, t); A.drawShelfStock(ctx, 260, 32, 86, Object.fromEntries(Object.entries(S.stock).reverse()), t);
@@ -387,7 +387,7 @@ function render() {
   }
   sprites.sort((a, b) => a.y - b.y).forEach((s) => s.fn());
 
-  // forest gloom with a lantern glow around Fleuros
+  // forest gloom with a lantern glow around Argentum
   if (S.scene === 'garden') {
     const top = 0; const bottom = GATE_Y - 10;
     if (cam.y < bottom) {

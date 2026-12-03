@@ -1,4 +1,4 @@
-// Fleuros' Apothecary: game data. Everything tunable lives here.
+// Argentum's Apothecary: game data. Everything tunable lives here.
 
 export const ITEMS = {
   mint:     { name: 'Mintleaf',      color: '#7fd38a', where: 'Garden beds, out the back door' },
