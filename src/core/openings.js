@@ -295,13 +295,13 @@ export function validateOpening(set, ids, def, meta) {
  * prefs: {mode: 'off'|'random'|'always', variant: 'any'|<id>}
  * Returns { cells: Uint8Array, tray, variant, special, reason, stats }.
  */
-export function planOpening(prefs, rng, recent = [], emptyBoardTray = null) {
+export function planOpening(prefs, rng, recent = [], emptyBoardTray = null, { specialTray = null, palette = PALETTE_SIZE } = {}) {
   const mode = OPENING_MODES.includes(prefs && prefs.mode) ? prefs.mode : DEFAULT_OPENING_PREFS.mode;
   const stats = { accepted: 0, rejected: 0, trayDraws: 0 };
   const empty = () => new Uint8Array(CELLS);
   const plain = (reason, variant = null) => {
-    // Ordinary empty starts may use the active generator; special layouts and
-    // their validation fallback always use the classic draw below.
+    // Ordinary empty starts may use the active generator. Special layouts use the
+    // classic draw below unless the mode supplies specialTray (Blast does).
     const tray = emptyBoardTray ? emptyBoardTray(0, 0, recent, rng, { trayIndex: 0 }) : generateTray(0, 0, recent, rng);
     stats.trayDraws++;
     return { cells: empty(), tray, variant, special: false, reason, stats };
@@ -314,7 +314,7 @@ export function planOpening(prefs, rng, recent = [], emptyBoardTray = null) {
   if (!layout) return plain('layout-failed', wanted.id);
 
   const { lo, hi } = occFromIndices(layout.cells);
-  const tray = generateTray(lo, hi, recent, rng); stats.trayDraws++;
+  const tray = specialTray ? specialTray(lo, hi, recent, rng, { trayIndex: 0 }) : generateTray(lo, hi, recent, rng); stats.trayDraws++;
   const check = validateOpening(layout.cells, tray.ids, wanted, layout.meta);
   if (!check.ok) {
     // Keep the same tray; fall back to an empty board and recompute its sequence.
@@ -322,7 +322,7 @@ export function planOpening(prefs, rng, recent = [], emptyBoardTray = null) {
     return { cells: empty(), tray: { ...tray, sequence, fallback: tray.fallback }, variant: wanted.id, special: false, reason: 'validation:' + check.reason, stats };
   }
   const cells = empty();
-  for (const i of layout.cells) cells[i] = 1 + Math.floor(rng() * PALETTE_SIZE);
+  for (const i of layout.cells) cells[i] = 1 + Math.floor(rng() * palette);
   return {
     cells, tray: { ...tray, sequence: check.sequence }, variant: wanted.id, special: true,
     reason: 'ok', meta: layout.meta, clearSequence: check.clearSequence, stats,

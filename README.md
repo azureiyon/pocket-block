@@ -9,7 +9,7 @@ A mobile-first block puzzle on an 8×8 board, written in vanilla HTML, CSS and J
 - Keyboard: `1`–`3` select a piece, arrow keys aim, `Enter`/`Space` place, `Esc` cancels.
 - 30 themes, each with its own block material, environment, particles, motion and synthesized sound kit.
 - Optional starting boards (Settings → Game): Off, Random (the default, a 25% chance) or Always. You can also pick a variant: Scattered Start, Almost There or Corner Trouble.
-- **Blast mode** (Settings → Game → Game mode, or open the game with `?mode=blast`): a faster, more generous version built around quick clears and long combo streaks. See [Blast mode](#blast-mode) below.
+- **Blast mode** (the default; switch in Settings → Game → Game mode, or open the game with `?mode=blast` or `?mode=classic`): a faster, more generous version built around quick clears and long combo streaks. See [Blast mode](#blast-mode) below.
 - **Flow mode** (`?mode=flow`): Blast's scoring with a board-aware difficulty director that ramps up with your score until the run ends. See [Flow mode](#flow-mode) below.
 
 ## Blast mode
@@ -19,16 +19,19 @@ Classic is a slow, methodical puzzle. Blast is built for a steady stream of clea
 | | Classic | Blast |
 |---|---|---|
 | Trays | `rhythm` generator (paced build-up and tension) | `blast` generator (clear-hungry, see below) |
-| Combo streak | Ends on any move that clears nothing | Survives up to **3** moves without a clear |
+| Combo streak | Ends on any move that clears nothing | Clear at least once every **3** moves to keep it. A 2-, 3- or 4+-line clear adds 1, 2 or 3 extra steps (after that move is scored) |
 | Line clear | 80 × lines² | 20 / 60 / 120 / 200 / 300 for 1–5 lines, **× streak** |
 | Blocks placed | 5 each | 1 each |
 | Colour Wipe | – | Clearing the last blocks of a colour already on the board: 50 × streak per colour |
 | Board Clear | Celebration only | 300 × streak |
+| Pieces | 27 | 37: the classic 27 plus the mirrored L's (J), the second Z and the four 5-cell big-L corners |
 | Colours | 7 | 5, so wipes actually happen |
-| Starting boards | Off / Random / Always | Always empty |
+| Starting boards | Off / Random / Always | Off / Random / Always, with Blast's own pieces and 5 colours (Flow always starts empty) |
 | Best score | `best` | Kept separately (`bestBlast`) |
+| Saving | – | The run is saved after every move and resumes on refresh |
+| Retry Last Tray | – | After game over: same board, same pieces, unranked (doesn't touch the best score) |
 
-The HUD shows the streak multiplier and a three-dot meter of moves left before it breaks. The last dot pulses as a warning. Clears get a big multiplied score pop, praise for multi-line clears and every fifth streak level, and a Colour Wipe banner. Clear animations are a little quicker.
+The HUD shows the streak multiplier and a three-dot meter of moves left before it breaks. On the last move the tray reads "Clear this move to keep ×N" and a warning pops on the board. Score pops show the sum ("20 × 2 = 40"), and clears with wipes or a board clear list what they were made of. You also get praise for multi-line clears and every fifth streak level, and a Colour Wipe banner. Clear animations are a little quicker.
 
 **The `blast` generator** (`src/core/generator-blast.js`):
 
@@ -91,6 +94,30 @@ Performance on iPhone Safari:
 - Measured in Chromium with the CPU throttled 4×, the engine's own drawing takes about 1 ms per frame (under 10 ms at worst).
 
 **Spell effects** (Settings → Themes) turns them off, and they're always off with reduced motion. While spell effects are on, the older DOM particles are skipped, so the two don't double up.
+
+## Premium VFX batches
+
+Themes are being moved, five at a time, from the shared recipe effects to hand-directed choreography (`src/ui/vfx-choreo/<theme>.js`, built on the drawing toolkit in `src/ui/vfx-kit.js`). Each choreographed theme has its own routine for idle life, placing, single-line clears, multi-line clears, streaks, score milestones (every 1,000 in Classic, every 2,500 in Blast and Flow) and board clears. Cleared blocks are redrawn as snapshots on the canvas, so an animation keeps running after the board has moved on and never blocks the next move.
+
+**Batch 1, Soft & Dreamy:**
+- **Classic:** enamel blocks on a midnight board, with abstract coloured light: a luminous sweep along single clears, a resonance pulse on both lines of a multi-line clear with a flare where they cross, a coloured rim on placement, a light circuit round the board frame for streaks, a ring wash and meeting frame lights for a board clear, and an occasional specular glint at idle.
+- **Jelly Pop:** the Candy Ballet (designed in the VFX Studio). The blocks themselves dance: crouch, canon hop, pirouette and a follow-the-leader exit with ribbon trails. Placement gets greeting hops, multi-line clears get twin troupes led by a prima, streaks paint a ribbon heart, and a board clear becomes a carousel that spins out into a heart. No milestone effect.
+- **Cloud Palace:** pearl cushions in a twilight sky. Pearl of Dawn: each pearl kindles from within, dissolves from its edges inward while gold glints run round its contour, and melts into a point of light. Multi-line clears send pearl-shaped ripples along the cross, streaks gather the lights into one pearl of light that releases halo rings, board clears race two glints round the gilt frame and wash light inward over the cells, placement lights the pearls' gold rims, and idle pearls catch a passing glint.
+- **Cream Soda Pop:** cleared blocks fade as carbonation rises where they were, with bubbles that rise, wobble and pop into droplets, a foam wave, and soda filling the board.
+- **Strawberry Patisserie:** frosting piped by a moving nozzle in scallops, cake crumbling into layered slices and crumbs, rosettes and strawberries.
+
+**Shipped ahead of its batch:**
+- **Neon Arcade:** Power Down. Rows switch off like an old CRT (flicker, colour split, a white-hot bar that collapses to a dot, a phosphor afterglow); columns derez into stepped 8-bit pixel lattices that zig-zag out sideways. Multi-line clears implode the row into the crossing while the column derezzes and end in one horizontal scan flash; streaks roll a bright band down the board; board clears switch the whole board off like a TV and power it back on. Placement scans in over the piece and idle blocks glitch now and then.
+
+**Themes 06–30, line clears:** each theme's single-line and multi-line clears come from the concepts Rui picked in the FX Reel (`studio/fx-reel-picks.md`), with a separate concept for columns where a motif only reads one way. The cleared blocks return as ghost elements of the real material and the effect moves them and draws around them (`src/ui/vfx-reel/reel-fx.js`, adapter `src/ui/vfx-choreo/reel.js`). Board clears (the line clear, then a finale), placement and idle also come from Rui's FX Reel picks (round three); streaks and milestones keep the shared recipe effects for now. Dreamware 2004 was overhauled into a Frutiger Aero media player: the board is the screen of a glossy player window, blocks are clear glass cubes with bubbles inside, and the sky has hills, sparkles, soap bubbles and a goldfish. Its row clears play a seek bar, columns rise as bubbles, and board clears light up an equaliser.
+
+**Settings → Themes → Effect intensity** (25–100%) scales counts and brightness. Switching themes tears down every timer, emitter and idle loop.
+
+**VFX lab:** open the game with `?vfxlab` for replay buttons for every feedback type, at 1×, ½× or ¼× speed, seeded so each replay is identical. It uses a fixture board and leaves your real game untouched.
+
+## VFX Studio
+
+`/studio/` (development only, never loaded by the game) is where theme effects are designed before they ship: side-by-side variants, looping, pause, frame stepping, scrubbing, speed, fixture boards per event, phone widths, per-concept parameters and presets, and storyboard capture. The workflow and lessons learned are in the project skill `.claude/skills/pocket-blocks-vfx/SKILL.md`.
 
 ## Running locally
 

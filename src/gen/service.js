@@ -8,7 +8,11 @@ import { createRng } from '../core/rng.js';
 
 export function runJob(job) {
   if (job.kind === 'tray') return getGenerator(job.generator)(job.lo, job.hi, job.recent, createRng(job.seed), job.ctx || {});
-  if (job.kind === 'opening') return planOpening(job.prefs, createRng(job.seed), job.recent, job.generator ? getGenerator(job.generator) : null);
+  if (job.kind === 'opening') {
+    const own = job.opts && job.opts.ownTrays && job.generator ? getGenerator(job.generator) : null;
+    return planOpening(job.prefs, createRng(job.seed), job.recent, job.generator ? getGenerator(job.generator) : null,
+      own ? { specialTray: own, palette: job.opts.palette } : {});
+  }
   throw new Error('Unknown job ' + job.kind);
 }
 
@@ -16,7 +20,7 @@ export function createSyncGen() {
   return {
     mode: 'sync',
     tray: (lo, hi, recent, seed, ctx, generator) => Promise.resolve(runJob({ kind: 'tray', lo, hi, recent, seed, ctx, generator })),
-    opening: (prefs, seed, recent, generator) => Promise.resolve(runJob({ kind: 'opening', prefs, seed, recent, generator })),
+    opening: (prefs, seed, recent, generator, opts) => Promise.resolve(runJob({ kind: 'opening', prefs, seed, recent, generator, opts })),
     dispose() {},
   };
 }
@@ -64,7 +68,7 @@ export function createWorkerGen(workerUrl, { timeoutMs = 2500 } = {}) {
   }
 
   svc.tray = (lo, hi, recent, seed, ctx, generator) => request({ kind: 'tray', lo, hi, recent, seed, ctx, generator });
-  svc.opening = (prefs, seed, recent, generator) => request({ kind: 'opening', prefs, seed, recent, generator });
+  svc.opening = (prefs, seed, recent, generator, opts) => request({ kind: 'opening', prefs, seed, recent, generator, opts });
   svc.dispose = () => { if (worker) worker.terminate(); worker = null; };
   return svc;
 }

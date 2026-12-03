@@ -5,7 +5,7 @@ import { GENERATORS } from '../src/core/generators.js';
 import { MODES, getMode, wipedColors, bestKey, BLAST_LINE_POINTS, BLAST_STREAK_WINDOW } from '../src/core/modes.js';
 import { createRng } from '../src/core/rng.js';
 import { occFromCells, findSequence } from '../src/core/rules.js';
-import { SHAPE_IDS, getShape } from '../src/core/shapes.js';
+import { BLAST_SHAPE_IDS as SHAPE_IDS, getShape } from '../src/core/shapes.js';
 import { Game } from '../src/core/game.js';
 import { Settings } from '../src/core/settings.js';
 import { createSyncGen } from '../src/gen/service.js';
@@ -21,7 +21,7 @@ function randomBoard(rng, density) {
 test('blast: registered, and every tiling spans exactly 8 cells', () => {
   assert(GENERATORS.blast, 'blast generator registered');
   eq(getMode('blast').generator, 'blast');
-  eq(getMode('nope').id, 'classic', 'unknown mode falls back to classic');
+  eq(getMode('nope').id, 'blast', 'unknown mode falls back to the default, Blast');
   assert(TILINGS.length > 10);
   for (const t of TILINGS) {
     const h = t.every((id) => getShape(id).h === 1 || id.startsWith('square') || id === 'rect-h');
@@ -146,23 +146,38 @@ test('game: blast streak survives misses, multiplies points and keeps its own be
   eq(settings.get('bestBlast'), g.score); eq(settings.get('best'), 999, 'classic best untouched');
 });
 
-test('game: blast reports colour wipes and ignores starting-board settings', async () => {
+test('game: blast reports colour wipes and passes starting-board settings with its own pieces and colours', async () => {
   const cells = new Uint8Array(64);
   for (let c = 0; c < 7; c++) cells[c] = 4; // row 0, one colour
   cells[20] = 2;
   const gen = scriptedGen({ cells, trays: [['single', 'single', 'single']] });
-  let prefsSeen = null;
-  const open = gen.opening; gen.opening = (prefs, ...rest) => { prefsSeen = prefs; return open(prefs, ...rest); };
+  let prefsSeen = null; let optsSeen = null;
+  const open = gen.opening; gen.opening = (prefs, seed, recent, generator, opts) => { prefsSeen = prefs; optsSeen = opts; return open(prefs, seed, recent, generator, opts); };
   const g = new Game({ gen, mode: 'blast' });
   await g.newGame({ seed: 2, opening: { mode: 'always', variant: 'any' } });
-  eq(prefsSeen.mode, 'off', 'blast always starts empty');
+  eq(prefsSeen.mode, 'always', 'blast uses the starting-board setting'); eq(optsSeen, { ownTrays: true, palette: 5 });
   const m = g.place(0, 0, 7); // piece colour 1 completes row 0
   eq(m.wiped, [4]); eq(m.points, 1 + 20 + 50);
 });
 
+test('game: blast starting boards use the blast pieces and 5 colours', async () => {
+  const { createSyncGen } = await import('../src/gen/service.js');
+  const { SHAPE_BY_ID } = await import('../src/core/shapes.js');
+  let special = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const g = new Game({ gen: createSyncGen(), mode: 'blast' });
+    await g.newGame({ seed, opening: { mode: 'always', variant: 'any' } });
+    if (g.opening.special) special++;
+    for (const v of g.cells) assert(v <= 5, 'board colour within the Blast palette');
+    for (const p of g.tray) { assert(p.color <= 5, 'tray colour within the Blast palette'); assert(SHAPE_BY_ID[p.shapeId], 'known shape'); }
+    assert(!g.over, 'a starting board is always playable');
+  }
+  assert(special >= 8, 'most "always" starts get a special board, got ' + special);
+});
+
 test('game: classic mode behaves exactly as before', async () => {
   const cells = boardFrom(['#######.', '........', '#######.', '........', '........', '........', '........', '........']);
-  const g = new Game({ gen: scriptedGen({ cells, trays: [['single', 'single', 'pair-v']] }) });
+  const g = new Game({ gen: scriptedGen({ cells, trays: [['single', 'single', 'pair-v']] }), mode: 'classic' });
   await g.newGame({ seed: 1 });
   eq(g.modeId, 'classic');
   const a = g.place(0, 0, 7); const miss = g.place(2, 4, 0);
@@ -187,4 +202,61 @@ test('game: blast full games with the real generator stay solvable at refill', a
   }
   report(`blast: 6 naive games, ${moves} moves, ${clears} clearing moves, longest streak ${maxCombo}, ${unsolvable} unsolvable trays`);
   eq(unsolvable, 0);
+});
+
+test('blast: draws mirrored and rotated pieces the classic pool lacks', () => {
+  for (const id of ['j-a', 'j-b', 'j-c', 'j-d', 'z-h', 'z-v', 'bigl-a', 'bigl-b', 'bigl-c', 'bigl-d']) assert(SHAPE_IDS.includes(id), id);
+  assert(!SHAPE_IDS.includes('diag2-a'), 'diagonals stay Flow-only');
+  const seen = new Set();
+  for (let k = 0; k < 300; k++) for (const id of generateBlastTray(0, 0, [], createRng(500 + k), { trayIndex: 5 }).ids) seen.add(id);
+  const extras = ['j-a', 'j-b', 'j-c', 'j-d', 'z-h', 'z-v', 'bigl-a', 'bigl-b', 'bigl-c', 'bigl-d'].filter((id) => seen.has(id));
+  report(`blast: ${seen.size} distinct shapes in 300 empty-board trays, ${extras.length}/10 new ones`);
+  assert(extras.length >= 8, 'new pieces actually appear');
+});
+
+test('game: a multi-line clear advances the Blast streak by its extra lines, after scoring', async () => {
+  // Row 0 and column 7 both missing only the corner (0,7): one single clears two lines.
+  const rows = ['#######.', ...Array.from({ length: 7 }, () => '.......#')];
+  const g = new Game({ gen: scriptedGen({ cells: boardFrom(rows), trays: [['single', 'single', 'single']] }), mode: 'blast' });
+  await g.newGame({ seed: 3 });
+  const m = g.place(0, 0, 7);
+  eq(m.lines, 2); eq(m.points, 1 + 60 * 1 + 50 * 1 + 300 * 1, 'scored at ×1 (a colour wipe and board clear too)');
+  eq([m.combo, m.streakBonus], [2, 1], 'a double adds 2 to the streak');
+  const c = new Game({ gen: scriptedGen({ cells: boardFrom(rows), trays: [['single', 'single', 'single']] }), mode: 'classic' });
+  await c.newGame({ seed: 3 });
+  eq(c.place(0, 0, 7).combo, 1, 'classic keeps +1 per clear');
+});
+
+test('game: snapshot and restore resume a run exactly, then keep dealing', async () => {
+  const cells = boardFrom(['#######.', '........', '#######.', '........', '........', '........', '........', '........']);
+  const g = new Game({ gen: scriptedGen({ cells, trays: [['single', 'single', 'pair-h'], ['line3-h', 'single', 'single']] }), mode: 'blast' });
+  await g.newGame({ seed: 4 });
+  g.place(0, 0, 7); g.place(1, 5, 5);
+  const snap = JSON.parse(JSON.stringify(g.snapshot()));
+  const h = new Game({ gen: scriptedGen({ cells, trays: [['single', 'single', 'pair-h'], ['line3-h', 'single', 'single']] }), mode: 'classic' });
+  assert(h.restore(snap), 'restores');
+  eq([h.modeId, h.score, h.combo, h.streakLeft, h.moves], [g.modeId, g.score, g.combo, g.streakLeft, g.moves]);
+  eq(Array.from(h.cells), Array.from(g.cells)); eq(h.remaining.map((p) => p.shapeId), ['pair-h']);
+  h.place(2, 6, 0); await new Promise((r) => setTimeout(r, 0));
+  eq(h.tray.length, 3, 'refills after the restored tray is used up');
+  assert(!h.restore({ ...snap, cells: [1, 2] }) && !h.restore({ ...snap, tray: [{ shapeId: 'nope', color: 1, placed: false }] }), 'rejects broken saves');
+});
+
+test('game: Retry Last Tray replays the final tray unranked and reports solved or stuck', async () => {
+  const storage = memoryStorage(); const settings = new Settings(storage);
+  // Two scattered holes per row and per column: a 3x3 never fits, and a single never completes a line.
+  const full = boardFrom(Array.from({ length: 8 }, (_, r) => Array.from({ length: 8 }, (_, c) => (c === (r * 3) % 8 || c === (r * 3 + 4) % 8 ? '.' : '#')).join('')));
+  const g = new Game({ gen: scriptedGen({ cells: full, trays: [['square3', 'single', 'single']] }), settings, mode: 'blast' });
+  let over = null; g.on('gameover', (i) => { over = i; });
+  await g.newGame({ seed: 5 });
+  g.place(1, 0, 0); g.place(2, 1, 3);
+  assert(over && over.canRetry, 'game over offers a retry');
+  const best = settings.get('bestBlast');
+  const results = []; g.on('practice', (i) => results.push(i.solved));
+  assert(g.retryLastTray(), 'retry starts');
+  eq([g.practice, g.over, g.remaining.length], [true, false, 3], 'same board, same three pieces');
+  eq(g.tray.map((p) => p.shapeId), ['square3', 'single', 'single']);
+  g.place(1, 0, 0); g.place(2, 1, 3);
+  eq(results, [false], 'the 3x3 still never fits: stuck again');
+  eq(settings.get('bestBlast'), best, 'unranked: best untouched');
 });

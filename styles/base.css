@@ -2,10 +2,10 @@
    custom properties set on :root by the theme registry. */
 
 :root {
-  --bg: #fbf3e4; --bg2: #f6e7cf; --ink: #5a4636; --ink-soft: #9a8572;
-  --panel: #fffaf1; --panel-edge: #ead8bd; --accent: #ff8fa3; --accent-ink: #fff;
-  --board: #f3e3c8; --board-edge: #e3cba6; --cell: #fbf1df; --cell-edge: #ead6b6;
-  --ok: #7cc98a; --bad: #ef6b6b; --sweep: rgba(255,255,255,.95); --glow: #ffd966;
+  --bg: #06050f; --bg2: #0c0b1c; --ink: #eeeefa; --ink-soft: #8e8cb0;
+  --panel: #12112a; --panel-edge: #26244a; --accent: #eb778c; --accent-ink: #06050f;
+  --board: #0a0917; --board-edge: #1b1a33; --cell: #100f21; --cell-edge: #05040e;
+  --ok: #7cc98a; --bad: #ef6b6b; --sweep: rgba(255,255,255,.95); --glow: #f2ce3c;
   --font: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; --radius: 22%;
   --bsize: min(92vw, 52vh, 520px);
   --tcs: 18px;
@@ -96,6 +96,9 @@ button { font: inherit; color: inherit; }
   padding: 2px 6px 4px; font-size: 13px; font-weight: 700; color: var(--ink-soft); flex: none;
 }
 #tray-title { letter-spacing: .06em; text-transform: uppercase; font-size: 12px; }
+#tray-left.warn { color: var(--bad); font-weight: 800; animation: warn-pulse 1s ease-in-out infinite alternate; }
+@keyframes warn-pulse { to { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { #tray-left.warn { animation: none; } }
 .tray {
   flex: none; width: 100%; height: clamp(92px, calc(var(--bsize) * 0.36), 150px);
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
@@ -172,6 +175,7 @@ button { font: inherit; color: inherit; }
 .final .big { font-size: 44px; }
 .newbest { color: var(--accent); font-weight: 800; margin: 6px 0; }
 .row { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+#btn-retry { order: 3; flex-basis: 100%; }
 .row .btn { flex: 1; }
 .row.tight { margin: 0; flex-wrap: nowrap; }
 .row.tight .btn { flex: none; }

@@ -3,8 +3,9 @@
 //
 //   classic  The original rules: 5 per block + 80 x lines^2. Any move that
 //            clears nothing ends the combo, and combos never add points.
-//   blast    Fast, generous and loud. A combo streak survives up to
-//            STREAK_WINDOW moves without a clear, and every clear is
+//   blast    Fast, generous and loud. Clear at least once every
+//            STREAK_WINDOW moves to keep the combo streak; a multi-line
+//            clear adds the extra lines to it. Every clear is
 //            multiplied by the streak. Wiping the last blocks of a colour
 //            and clearing the whole board pay bonuses. Trays come from the
 //            clear-hungry "blast" generator.
@@ -37,22 +38,23 @@ export const MODES = {
     generator: 'blast',
     palette: 5, // fewer colours, so colour wipes actually happen
     streakWindow: BLAST_STREAK_WINDOW,
-    openings: false, // always an empty board: straight into chunky clears
+    openings: true, // starting boards use Blast's own pieces and 5 colours
+    multiLineStreak: true, // clearing 2+ lines in one move advances the streak by the extra lines
     score({ blocks, lines, combo, wiped, allClear }) {
       const mult = Math.max(1, combo);
       const base = lines ? BLAST_LINE_POINTS[Math.min(lines, BLAST_LINE_POINTS.length - 1)] : 0;
       const clear = base * mult;
       const wipe = lines ? wiped * BLAST_WIPE_POINTS * mult : 0;
       const board = allClear ? BLAST_ALL_CLEAR_POINTS * mult : 0;
-      return { points: blocks + clear + wipe + board, parts: { blocks, clear, wipe, board, mult } };
+      return { points: blocks + clear + wipe + board, parts: { blocks, base, clear, wipe, wipes: lines ? wiped : 0, board, mult } };
     },
   },
 };
 
-MODES.flow = { ...MODES.blast, id: 'flow', name: 'Flow', generator: 'flow', scoreAware: true };
+MODES.flow = { ...MODES.blast, id: 'flow', name: 'Flow', generator: 'flow', scoreAware: true, openings: false };
 
 export const MODE_IDS = Object.keys(MODES);
-export const DEFAULT_MODE = 'classic';
+export const DEFAULT_MODE = 'blast';
 
 export function getMode(id) { return MODES[id] || MODES[DEFAULT_MODE]; }
 

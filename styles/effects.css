@@ -180,6 +180,9 @@
 .fx-label.combo.lvl6, .fx-label.combo.lvl7, .fx-label.combo.lvl8 { font-size: calc(var(--bsize) * 0.075); box-shadow: 0 0 0 3px #fff, 0 0 26px var(--glow); }
 .fx-label.streak-end { top: 50%; font-size: calc(var(--bsize) * 0.05); color: var(--ink); text-shadow: 0 1px 0 rgba(255,255,255,.6); animation: pts-rise 1.2s ease-out both; }
 :root.dark .fx-label.streak-end { color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+.fx-label.last-chance { top: 50%; font-size: calc(var(--bsize) * 0.05); color: var(--bad); font-weight: 800; text-shadow: 0 1px 0 rgba(255,255,255,.7); animation: pts-rise 1.5s ease-out both; }
+:root.dark .fx-label.last-chance { text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+.fx-label.blast-pts small.breakdown { display: block; margin: .15em 0 0; font-size: .38em; vertical-align: 0; opacity: .95; white-space: nowrap; }
 @keyframes blast-pop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); } 22% { opacity: 1; transform: translate(-50%, -50%) scale(1.25); } 40% { transform: translate(-50%, -55%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -120%) scale(.95); } }
 .board.wipe { animation: wipe-flash .6s ease-out; }
 @keyframes wipe-flash { 25% { filter: brightness(1.25) saturate(1.2); transform: scale(1.02); } }
@@ -306,3 +309,18 @@
 /* Canvas spell layer: sits inside the effects layer, overhanging the board so
    beams, circles and pillars can spill past its edges. */
 .vfx { position: absolute; z-index: 7; pointer-events: none; }
+
+/* ---------- Batch 1 DOM motion (jelly) ---------- */
+/* Neighbours of a placed jelly piece answer with a smaller, slightly delayed wobble. */
+.blk.jelly-nudge { animation: jelly-nudge .5s cubic-bezier(.3,1.6,.4,1) 60ms both; }
+@keyframes jelly-nudge { 0% { transform: none; } 30% { transform: scale(1.05, .95); } 60% { transform: scale(.98, 1.02); } 100% { transform: none; } }
+/* Idle: a microscopic shiver in a random block. */
+
+
+/* Idle: the inner highlight slowly drifts, offset per cell. */
+/* Canvas behind the board (scenery that should sit behind it). */
+.vfx.back { z-index: auto; }
+@media (prefers-reduced-motion: reduce) { .blk.jelly-nudge, .blk.jelly-idle, .cell .m-gel > i { animation: none !important; } }
+
+/* Cells whose block is being animated on the canvas (Candy Ballet). */
+.cell.vfx-hide > .blk { visibility: hidden; }

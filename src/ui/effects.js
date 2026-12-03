@@ -65,7 +65,8 @@ function keyframes(m) {
 }
 
 export class Effects {
-  constructor({ layer, board, getTheme, reducedMotion = () => false, canvasParticles = () => false }) {
+  constructor({ layer, board, getTheme, reducedMotion = () => false, canvasParticles = () => false, canvasGhosts = () => false }) {
+    this.canvasGhosts = canvasGhosts;
     this.canvasParticles = canvasParticles; // the canvas spell layer draws particles instead
     this.layer = layer;
     this.board = board; // BoardView
@@ -138,7 +139,21 @@ export class Effects {
     el.className = 'fx-label ' + cls;
     el.textContent = text;
     if (at) { el.style.left = at.x + 'px'; el.style.top = at.y + 'px'; }
-    return this.track(el, ms);
+    const node = this.track(el, ms);
+    this.clampLabel(node, at);
+    return node;
+  }
+
+  /**
+   * Keep an anchored label inside the board: pieces near an edge would push it off-screen.
+   * offsetWidth is the laid-out size, unaffected by the pop-in animation, which peaks at
+   * 1.25x, so allow for that. Call again after changing the label's content.
+   */
+  clampLabel(node, at) {
+    if (!at || !node || !node.offsetWidth || !this.layer.clientWidth) return;
+    const half = node.offsetWidth * 0.625; const pad = 6; const w = this.layer.clientWidth;
+    const x = Math.min(Math.max(at.x, half + pad), Math.max(half + pad, w - half - pad));
+    node.style.left = x + 'px';
   }
 
   // ----- event handlers -----
@@ -160,33 +175,36 @@ export class Effects {
     const theme = this.getTheme();
     const origin = this.centerOf(move.placed);
     const multi = move.lines > 1;
-    // Ghost copies of cleared blocks animate out over the live board.
-    for (const { i, color } of move.clearedCells) {
-      const b = this.board.cellBox(i, this.layer);
-      const g = makeBlock(theme, color);
-      g.classList.add('clear-ghost');
-      if (multi) g.classList.add('multi');
-      const dist = Math.hypot(b.x + b.w / 2 - origin.x, b.y + b.h / 2 - origin.y);
-      g.style.cssText += `;left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;--delay:${Math.round(dist * 0.9)}ms`;
-      this.track(g, 900 + dist * 0.9);
+    // Themes with canvas choreography redraw cleared blocks as snapshots themselves.
+    if (!this.canvasGhosts()) {
+      // Ghost copies of cleared blocks animate out over the live board.
+      for (const { i, color } of move.clearedCells) {
+        const b = this.board.cellBox(i, this.layer);
+        const g = makeBlock(theme, color);
+        g.classList.add('clear-ghost');
+        if (multi) g.classList.add('multi');
+        const dist = Math.hypot(b.x + b.w / 2 - origin.x, b.y + b.h / 2 - origin.y);
+        g.style.cssText += `;left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;--delay:${Math.round(dist * 0.9)}ms`;
+        this.track(g, 900 + dist * 0.9);
+      }
+      // Line sweeps.
+      const sweep = (k, vertical) => {
+        const first = vertical ? k : k * 8;
+        const last = vertical ? 56 + k : k * 8 + 7;
+        const a = this.board.cellBox(first, this.layer); const z = this.board.cellBox(last, this.layer);
+        const el = document.createElement('div');
+        el.className = 'sweep ' + (vertical ? 'v' : 'h');
+        el.style.cssText = `left:${a.x}px;top:${a.y}px;width:${z.x + z.w - a.x}px;height:${z.y + z.h - a.y}px`;
+        this.track(el, 700);
+      };
+      move.rows.forEach((r) => sweep(r, false));
+      move.cols.forEach((c) => sweep(c, true));
+      // Particles along cleared lines (bounded).
+      const colors = [...new Set(move.clearedCells.map((x) => theme.palette[(x.color - 1) % 7]))];
+      const perLine = multi ? 9 : 7;
+      const pts = [...move.rows.map((r) => r * 8 + 3), ...move.cols.map((c) => 24 + c)];
+      for (const i of pts) { const b = this.board.cellBox(i, this.layer); this.later(() => this.spawn(b.x + b.w, b.y + b.h / 2, perLine, colors), 60); }
     }
-    // Line sweeps.
-    const sweep = (k, vertical) => {
-      const first = vertical ? k : k * 8;
-      const last = vertical ? 56 + k : k * 8 + 7;
-      const a = this.board.cellBox(first, this.layer); const z = this.board.cellBox(last, this.layer);
-      const el = document.createElement('div');
-      el.className = 'sweep ' + (vertical ? 'v' : 'h');
-      el.style.cssText = `left:${a.x}px;top:${a.y}px;width:${z.x + z.w - a.x}px;height:${z.y + z.h - a.y}px`;
-      this.track(el, 700);
-    };
-    move.rows.forEach((r) => sweep(r, false));
-    move.cols.forEach((c) => sweep(c, true));
-    // Particles along cleared lines (bounded).
-    const colors = [...new Set(move.clearedCells.map((x) => theme.palette[(x.color - 1) % 7]))];
-    const perLine = multi ? 9 : 7;
-    const pts = [...move.rows.map((r) => r * 8 + 3), ...move.cols.map((c) => 24 + c)];
-    for (const i of pts) { const b = this.board.cellBox(i, this.layer); this.later(() => this.spawn(b.x + b.w, b.y + b.h / 2, perLine, colors), 60); }
     if (multi) {
       if (!move.arcade) this.label(move.lines + ' Lines!', 'multi');
       this.board.el.classList.remove('shake'); void this.board.el.offsetWidth;
@@ -208,8 +226,22 @@ export class Effects {
     const c = this.centerOf(move.placed);
     const p = move.parts;
     const gained = p.clear + p.wipe + p.board;
-    const el = this.label('+' + gained, 'blast-pts' + (gained >= 500 ? ' big' : ''), { x: c.x, y: c.y + 22 }, 1000);
-    if (p.mult > 1) { const m = document.createElement('small'); m.textContent = '×' + p.mult; el.appendChild(m); }
+    // Show the sum, not a bare multiplier: "20 × 2 = 40". Bigger clears list what they were made of.
+    const m = p.mult;
+    const extras = p.wipe > 0 || p.board > 0;
+    const head = extras || m <= 1 ? '+' + gained : `${p.base} × ${m} = ${p.clear}`;
+    const at = { x: c.x, y: c.y + 22 };
+    const el = this.label(head, 'blast-pts' + (gained >= 500 ? ' big' : ''), at, extras ? 1600 : 1100);
+    if (extras) {
+      const parts = [`${move.lines} line${move.lines > 1 ? 's' : ''} ${p.clear}`];
+      if (p.wipe) parts.push(`${p.wipes} wipe${p.wipes > 1 ? 's' : ''} ${p.wipe}`);
+      if (p.board) parts.push(`board ${p.board}`);
+      const sm = document.createElement('small'); sm.className = 'breakdown';
+      sm.textContent = parts.join(' + ') + (m > 1 ? ` (all × ${m})` : '');
+      el.appendChild(sm);
+      this.clampLabel(el, at);
+    }
+    if (move.streakBonus) this.later(() => this.label(`Streak +${move.streakBonus + 1}!`, 'praise lvl2', { x: c.x, y: c.y - 70 }, 1100), 260);
     const praise = move.allClear ? null : PRAISE[Math.min(move.lines, PRAISE.length - 1)] || (move.combo >= 5 ? STREAK_PRAISE[Math.min(Math.floor(move.combo / 5) - 1, STREAK_PRAISE.length - 1)] : null);
     if (praise && (move.lines >= 2 || move.combo % 5 === 0)) this.label(praise, 'praise lvl' + Math.min(move.lines + 1, 4), null, 1300);
     if (move.wiped && move.wiped.length) {
@@ -225,6 +257,11 @@ export class Effects {
     }
   }
 
+  /** Blast and Flow: the next move must clear or the streak ends. */
+  lastChance(n) {
+    this.label(`Clear this move to keep ×${n}`, 'last-chance', null, 1500);
+  }
+
   streakEnd(n) {
     if (n < 3) return;
     this.label('Streak ×' + n + ' ended', 'streak-end', null, 1200);
@@ -237,9 +274,11 @@ export class Effects {
     const ring = document.createElement('div');
     ring.className = 'celebrate-ring';
     this.track(ring, 1400);
-    this.board.el.classList.add('celebrate');
+    // Choreographed themes stage their own finale; skip the brightness wash that would cover it.
+    if (!this.canvasGhosts()) this.board.el.classList.add('celebrate');
     this.later(() => this.board.el.classList.remove('celebrate'), 1400);
-    this.label('Board Clear!', 'allclear', null, 1700);
+    // The text would sit on top of a theme's own finale, so it only shows when canvas effects are off.
+    if (!this.canvasGhosts()) this.label('Board Clear!', 'allclear', null, 1700);
     for (let w = 0; w < 3; w++) this.later(() => this.spawn(cx + R(-60, 60), cy + R(-60, 60), 14, theme.palette), w * 160);
   }
 
