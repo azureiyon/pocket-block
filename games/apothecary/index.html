@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#2a1d2e">
+<title>Fleuros' Apothecary</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="world" aria-label="The apothecary world. Tap to walk, tap things to use them."></canvas>
+<div id="hud">
+  <div class="top">
+    <div class="pill" id="coins"></div>
+    <div class="pill" id="bag-count"></div>
+    <div class="pill place" id="place"></div>
+  </div>
+  <div id="spells"></div>
+  <div id="hint"></div>
+</div>
+<div id="controls">
+  <button id="btn-bag" class="round" aria-label="Satchel">Bag</button>
+  <button id="btn-act" hidden></button>
+  <button id="btn-book" class="round" aria-label="Recipe book">Book</button>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="panel" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+    <header><h2 id="panel-title"></h2><button id="panel-close" aria-label="Close">✕</button></header>
+    <div id="panel-body"></div>
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
