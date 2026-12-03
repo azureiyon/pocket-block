@@ -20,6 +20,9 @@ button { font: inherit; font-weight: 800; border: 0; cursor: pointer; color: var
 button.round { width: 58px; height: 58px; border-radius: 20px; background: var(--paper); box-shadow: 0 3px 0 rgba(44, 35, 64, .35); font-size: 13px; }
 #btn-act { flex: 1; max-width: 260px; margin: 0 auto; min-height: 58px; border-radius: 20px; background: var(--teal); color: #3a2410; font-size: 17px; box-shadow: 0 4px 0 var(--teal-dk); animation: pop .18s ease-out; }
 #btn-act[hidden] { display: block; visibility: hidden; }
+#btn-act { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 14px; line-height: 1.15; }
+#btn-act img { width: 30px; height: 30px; flex: none; }
+#btn-act.serve { background: #ffe08a; box-shadow: 0 4px 0 var(--teal-dk), 0 0 0 3px rgba(255, 224, 138, .35); }
 button:active { transform: translateY(2px); box-shadow: none !important; }
 @keyframes pop { from { transform: scale(.9); } to { transform: scale(1); } }
 #toast { position: fixed; left: 50%; bottom: 96px; transform: translate(-50%, 20px); opacity: 0; transition: .2s; background: var(--ink); color: #fff8ee; font-weight: 700; font-size: 14px; padding: 9px 14px; border-radius: 14px; max-width: min(90vw, 420px); text-align: center; pointer-events: none; }
@@ -32,21 +35,22 @@ button:active { transform: translateY(2px); box-shadow: none !important; }
 .sheet header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 6px; }
 .sheet h2 { margin: 0; font-size: 20px; }
 .sheet h3 { margin: 14px 0 6px; font-size: 15px; }
-#panel-close { width: 36px; height: 36px; border-radius: 12px; background: var(--paper-2); font-size: 16px; }
+#panel-close { width: 44px; height: 44px; border-radius: 12px; background: var(--paper-2); font-size: 16px; }
 #panel-body { overflow: auto; padding: 4px 16px 18px; -webkit-overflow-scrolling: touch; }
 .note { color: var(--muted); font-size: 13px; font-weight: 700; margin: 4px 0 10px; }
 .row { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 16px; background: #fff; margin-bottom: 8px; box-shadow: 0 2px 0 var(--paper-2); }
 .row .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .row b { font-size: 15px; }
 .row small { color: var(--muted); font-weight: 700; font-size: 12px; line-height: 1.35; }
-.row button { min-width: 64px; min-height: 40px; padding: 0 12px; border-radius: 12px; background: var(--teal); box-shadow: 0 3px 0 var(--teal-dk); white-space: nowrap; }
+.row button { min-width: 64px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--teal); box-shadow: 0 3px 0 var(--teal-dk); white-space: nowrap; }
 .row button:disabled { background: #e8e0ea; color: #a99aae; box-shadow: none; cursor: default; }
 .done { font-weight: 800; color: var(--teal-dk); font-size: 13px; padding: 0 6px; }
 img.ic { width: 44px; height: 44px; flex: none; }
 .needs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
-.need { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 800; padding: 1px 6px 1px 2px; border-radius: 999px; background: #fbf1dc; color: var(--teal-dk); }
+.need { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; padding: 2px 8px 2px 3px; border-radius: 999px; background: #fbf1dc; color: var(--teal-dk); }
 .need.lack { background: #fdeef2; color: var(--lack); }
 .need img { width: 18px; height: 18px; }
+.need b { font-weight: 900; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .grid.small { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 .card-p { background: #fff; border-radius: 16px; padding: 10px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; box-shadow: 0 2px 0 var(--paper-2); }

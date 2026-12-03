@@ -59,22 +59,22 @@ const SCENES = {
     walls: [[0, 0, 194, 62], [254, 0, 194, 62], [0, 0, 10, 384], [438, 0, 10, 384], [0, 374, 192, 10], [256, 374, 192, 10],
       [33, 144, 156, 34], [322, 140, 46, 28], [38, 90, 28, 16], [348, 302, 64, 20]],
     doors: [
-      { x: 194, y: 0, w: 60, h: 54, to: 'garden', at: [320, 712], label: 'Garden', sx: 224, sy: 76 },
-      { x: 192, y: 376, w: 64, h: 10, to: 'street', at: [384, 120], label: 'Street', sx: 224, sy: 362 },
+      { x: 194, y: 0, w: 60, h: 54, to: 'garden', at: [320, 712], label: 'Garden', sx: 224, sy: 76, tap: [188, 0, 72, 80] },
+      { x: 192, y: 376, w: 64, h: 10, to: 'street', at: [384, 120], label: 'Street', sx: 224, sy: 360, tap: [186, 346, 76, 42] },
     ],
   },
   street: {
     name: 'Market Street', W: 768, H: 384, paint: A.paintStreet,
     walls: [[0, 0, 366, 98], [402, 0, 366, 98], [0, 0, 6, 384], [762, 0, 6, 384], [0, 376, 768, 8],
       [62, 236, 96, 22], [252, 286, 96, 22], [472, 236, 96, 22], [632, 286, 96, 22], [38, 128, 6, 6], [728, 128, 6, 6], [298, 170, 6, 6], [470, 170, 6, 6]],
-    doors: [{ x: 366, y: 0, w: 36, h: 102, to: 'shop', at: [224, 340], label: 'Shop', sx: 384, sy: 132 }],
+    doors: [{ x: 366, y: 0, w: 36, h: 102, to: 'shop', at: [224, 340], label: 'Shop', sx: 384, sy: 124, tap: [322, 0, 124, 118] }],
   },
   garden: {
     name: 'Back Garden', W: 640, H: 768, paint: (c, W, H) => A.paintGarden(c, W, H, GATE_Y),
     walls: [[0, 0, 6, 768], [634, 0, 6, 768], [0, 0, 640, 6], [0, 744, 290, 24], [350, 744, 290, 24],
       [0, GATE_Y - 12, 286, 16], [354, GATE_Y - 12, 286, 16], [416, 596, 132, 50],
       ...TREES.map(([x, y]) => [x - 6, y - 6, 12, 8])],
-    doors: [{ x: 290, y: 750, w: 60, h: 18, to: 'shop', at: [224, 90], label: 'Shop', sx: 320, sy: 730 }],
+    doors: [{ x: 290, y: 750, w: 60, h: 18, to: 'shop', at: [224, 90], label: 'Shop', sx: 320, sy: 730, tap: [282, 724, 76, 44] }],
   },
 };
 const STALLS = [
@@ -99,7 +99,7 @@ function priceOf(id) { return Math.round(RECIPES[id].price * (1 + 0.1 * upVal('s
 const floaters = [];
 function floatText(scene, x, y, text, color = '#fff') { floaters.push({ scene, x, y, text, color, t: 0 }); }
 let toastTimer = 0;
-function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2200); }
+function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), Math.min(5000, 1800 + msg.length * 40)); }
 
 // tiny synth blips
 let actx = null;
@@ -146,22 +146,30 @@ function finishBrew() {
 }
 
 function servable() { return S.customers.find((c) => c.state === 'wait' && S.stock[c.want] > 0); }
-function serve(byFamiliar = false) {
-  const c = servable();
+function stockList() {
+  const ids = RECIPE_IDS.filter((id) => RECIPES[id].kind === 'sell' && S.stock[id] > 0);
+  return ids.length ? ids.map((id) => RECIPES[id].name + ' ×' + S.stock[id]).join(', ') : 'nothing yet';
+}
+/** Serve `target` (or the first customer whose order is in stock). A mismatch only explains; nothing is used up. */
+function serve(byFamiliar = false, target = null) {
+  const c = target && target.state === 'wait' ? (S.stock[target.want] > 0 ? target : null) : servable();
   if (!c) {
     if (!byFamiliar) {
-      const w = S.customers.find((x) => x.state === 'wait');
-      toast(w ? 'They want ' + RECIPES[w.want].name + '. Brew one at the cauldron.' : 'No one is waiting right now.'); sfx.no();
+      const w = target && target.state === 'wait' ? target : S.customers.find((x) => x.state === 'wait');
+      if (w) { toast('They want ' + RECIPES[w.want].name + '. In stock: ' + stockList() + '.'); floatText('shop', w.x, w.y - 64, 'Wants ' + RECIPES[w.want].name, '#fff1c7'); }
+      else toast('No one is waiting right now.');
+      sfx.no();
     }
     return false;
   }
   S.stock[c.want] -= 1;
-  const quick = c.patience > TIMING.patience * 0.6;
+  const quick = c.tutorial || c.patience > TIMING.patience * 0.6;
   const pay = Math.round(priceOf(c.want) * (quick ? 1.2 : 1));
   S.coins += pay; S.earned += pay; S.served++;
   c.state = 'leave'; c.happy = 1.5;
   if (S.scene === 'shop') floatText('shop', c.x, c.y - 52, '+' + pay + (quick ? ' (tip!)' : ''), '#ffe27a');
   if (byFamiliar && S.scene === 'shop') floatText('shop', 52, 120, 'Pip!', '#9ff0c0');
+  if (!byFamiliar) toast('Served ' + RECIPES[c.want].name + ': +' + pay + ' coins' + (S.served === 1 ? '. Your first sale!' : '.'));
   sfx.coin();
   return true;
 }
@@ -178,14 +186,15 @@ function drink(id) {
 function interactables() {
   const out = [];
   if (S.scene === 'shop') {
-    const waiting = S.customers.filter((c) => c.state === 'wait').length;
-    out.push({ x: 111, y: 168, r: 64, label: waiting ? (servable() ? 'Serve customer' : 'Counter') : 'Counter', act: () => serve() });
-    out.push({ x: 345, y: 160, r: 62, label: S.cauldron ? 'Cauldron (' + Math.ceil(S.cauldron.end - S.time) + 's)' : 'Brew', act: () => openPanel('brew') });
+    const next = servable(); const w = S.customers.find((c) => c.state === 'wait');
+    out.push({ x: 111, y: 168, r: 64, key: 'counter', label: next ? 'Serve ' + RECIPES[next.want].name : w ? 'Counter: wants ' + RECIPES[w.want].name : 'Counter',
+      icon: next ? next.want : null, act: () => serve() });
+    out.push({ x: 345, y: 160, r: 62, key: 'cauldron', label: S.cauldron ? 'Cauldron (' + Math.ceil(S.cauldron.end - S.time) + 's)' : 'Brew', act: () => openPanel('brew') });
     out.push({ x: 52, y: 104, r: 44, label: 'Recipe book', act: () => openPanel('book') });
-    out.push({ x: 380, y: 316, r: 54, label: 'Upgrades', act: () => openPanel('upgrades') });
+    out.push({ x: 380, y: 316, r: 54, key: 'workbench', label: 'Upgrades', act: () => openPanel('upgrades') });
     out.push({ x: 90, y: 318, r: 46, label: 'Familiars', act: () => openPanel('familiars') });
   } else if (S.scene === 'street') {
-    for (const s of STALLS) out.push({ x: s.x, y: s.y, r: 64, label: s.scrolls ? 'Recipe scrolls' : 'Buy ' + ITEMS[s.item].name, act: () => openPanel(s.scrolls ? 'scrolls' : 'vendor', s) });
+    for (const s of STALLS) out.push({ x: s.x, y: s.y, r: 64, key: s.id, label: s.scrolls ? 'Recipe scrolls' : 'Buy ' + ITEMS[s.item].name, act: () => openPanel(s.scrolls ? 'scrolls' : 'vendor', s) });
   } else if (S.scene === 'garden') {
     for (const n of NODES) {
       if (!nodeReady(n) || (n.forest && !S.up.lantern)) continue;
@@ -197,7 +206,7 @@ function interactables() {
 }
 
 // ------------------------------------------------------------------ simulation
-const P = { tx: null, ty: null, pending: null, moving: false };
+const P = { tx: null, ty: null, pending: null, moving: false, door: null, doorPhase: 0 };
 const keys = new Set();
 let focus = null;
 
@@ -214,7 +223,7 @@ function blocked(x, y, ws) {
 }
 
 function changeScene(door) {
-  S.scene = door.to; [S.px, S.py] = door.at; P.tx = P.ty = null; P.pending = null;
+  S.scene = door.to; [S.px, S.py] = door.at; P.tx = P.ty = null; P.pending = null; P.door = null;
   $('place').textContent = SCENES[S.scene].name;
   save();
 }
@@ -226,7 +235,7 @@ function update(dt) {
   let dx = 0; let dy = 0;
   if (keys.has('ArrowLeft') || keys.has('a')) dx -= 1; if (keys.has('ArrowRight') || keys.has('d')) dx += 1;
   if (keys.has('ArrowUp') || keys.has('w')) dy -= 1; if (keys.has('ArrowDown') || keys.has('s')) dy += 1;
-  if ((dx || dy) && !panelOpen) { P.tx = P.ty = null; P.pending = null; }
+  if ((dx || dy) && !panelOpen) { P.tx = P.ty = null; P.pending = null; P.door = null; }
   else if (P.tx !== null && !panelOpen) { const ex = P.tx - S.px; const ey = P.ty - S.py; const d = Math.hypot(ex, ey); if (d < 3) { P.tx = P.ty = null; } else { dx = ex / d; dy = ey / d; } }
   if (panelOpen) { dx = dy = 0; }
   const len = Math.hypot(dx, dy);
@@ -238,7 +247,11 @@ function update(dt) {
     if (!blocked(nx, S.py, ws)) { S.px = nx; moved = true; }
     if (!blocked(S.px, ny, ws)) { S.py = ny; moved = true; }
     if (Math.abs(dx) > 0.2) S.face = dx > 0 ? 1 : -1;
-    if (!moved) { P.tx = P.ty = null; P.moving = false; }
+    if (!moved) { P.tx = P.ty = null; P.moving = false; if (P.door) { changeScene(P.door); return; } }
+  }
+  if (P.door && P.tx === null) {
+    const d = P.door;
+    if (P.doorPhase === 0) { P.doorPhase = 1; P.tx = d.x + d.w / 2; P.ty = d.y + d.h / 2; } else { changeScene(d); return; }
   }
   // doors
   for (const d of SCENES[S.scene].doors) if (S.px > d.x && S.px < d.x + d.w && S.py > d.y && S.py < d.y + d.h) { changeScene(d); break; }
@@ -248,7 +261,7 @@ function update(dt) {
   if (P.pending) {
     const it = its.find((i) => Math.hypot(i.x - P.pending.x, i.y - P.pending.y) < 1);
     if (!it) P.pending = null;
-    else if (Math.hypot(it.x - S.px, it.y - S.py) <= it.r * 0.85 || (!P.moving && Math.hypot(it.x - S.px, it.y - S.py) <= it.r)) { P.pending = null; P.tx = P.ty = null; it.act(); }
+    else if (Math.hypot(it.x - S.px, it.y - S.py) <= it.r * 0.85 || (!P.moving && Math.hypot(it.x - S.px, it.y - S.py) <= it.r)) { const then = P.pending.then; P.pending = null; P.tx = P.ty = null; (then || it.act)(); }
     else if (!P.moving && P.tx === null) P.pending = null;
   }
 
@@ -258,7 +271,10 @@ function update(dt) {
   S.nextCustomer -= dt;
   const qmax = TIMING.queueMax[upVal('sign')];
   const active = S.customers.filter((c) => c.state !== 'leave');
-  if (S.nextCustomer <= 0) {
+  if (S.nextCustomer <= 0 && !S.served) {
+    S.nextCustomer = 3;
+    if (!active.some((c) => c.tutorial)) S.customers.push({ look: 2, x: 224, y: 392, state: 'enter', want: 'mending', patience: TIMING.patience, face: -1, happy: 0, tutorial: true });
+  } else if (S.nextCustomer <= 0) {
     S.nextCustomer = TIMING.customerEvery[upVal('sign')] * (0.75 + Math.random() * 0.5);
     if (active.length < qmax) {
       const sells = S.known.filter((id) => RECIPES[id].kind === 'sell');
@@ -276,7 +292,7 @@ function update(dt) {
     c.moving = d > 2;
     if (c.moving) { const sp = Math.min(d, 55 * dt); c.x += (ex / d) * sp; c.y += (ey / d) * sp; if (Math.abs(ex) > 1) c.face = ex > 0 ? 1 : -1; }
     else if (c.state === 'enter') c.state = 'wait';
-    if (c.state === 'wait') { c.face = 1; c.patience -= dt; if (c.patience <= 0) { c.state = 'leave'; c.sad = 1.5; } }
+    if (c.state === 'wait') { c.face = 1; if (!c.tutorial) c.patience -= dt; if (c.patience <= 0) { c.state = 'leave'; c.sad = 1.5; } }
     if (c.happy > 0) c.happy -= dt; if (c.sad > 0) c.sad -= dt;
   }
   S.customers = S.customers.filter((c) => !(c.state === 'leave' && c.y > 390));
@@ -311,6 +327,8 @@ function famTick(id, every, fn) {
 
 // ------------------------------------------------------------------ rendering
 let dpr = 1; let zoom = 1.5; let vw = 0; let vh = 0; const cam = { x: 0, y: 0 };
+const SAFE_BOTTOM = 92; let safeTop = 120; // px covered by the HUD
+function measureSafeTop() { const r = $('hud').getBoundingClientRect(); safeTop = Math.min(vh * 0.3, r.bottom + 6); }
 const bgCache = {};
 function resize() {
   dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -328,9 +346,10 @@ function background(id) {
 
 function render() {
   const sc = SCENES[S.scene]; const t = S.time;
-  const ww = vw / zoom; const wh = vh / zoom;
+  // keep the room inside the band between the top HUD and the bottom buttons, so doors at the edges stay tappable
+  const ww = vw / zoom; const top = safeTop / zoom; const band = (vh - safeTop - SAFE_BOTTOM) / zoom;
   const tx = sc.W < ww ? (sc.W - ww) / 2 : Math.max(0, Math.min(sc.W - ww, S.px - ww / 2));
-  const ty = sc.H < wh ? (sc.H - wh) / 2 - 20 : Math.max(0, Math.min(sc.H - wh, S.py - wh / 2 - 10));
+  const ty = sc.H < band ? (sc.H - band) / 2 - top : Math.max(-top, Math.min(sc.H - band - top, S.py - band / 2 - top - 10));
   cam.x += (tx - cam.x) * 0.2; cam.y += (ty - cam.y) * 0.2;
   if (Math.abs(cam.x - tx) > 300 || Math.abs(cam.y - ty) > 300) { cam.x = tx; cam.y = ty; }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -396,13 +415,42 @@ function render() {
       ctx.restore();
     }
   }
+  // next-station marker: a soft gold ring and chevron, or an arrow at the screen edge
+  const mk = !panelOpen && markerPoint();
+  if (mk) {
+    const sx = (mk.x - cam.x) * zoom; const sy = (mk.y - 40 - cam.y) * zoom;
+    const top = safeTop + 8; const bottom = vh - SAFE_BOTTOM - 8; const inView = sx > 16 && sx < vw - 16 && sy > top && sy < bottom;
+    const pulse = 0.5 + Math.sin(t * 3) * 0.5;
+    if (inView && !(focus && Math.hypot(focus.x - mk.x, focus.y - mk.y) < 2)) {
+      ctx.save(); ctx.globalAlpha = 0.55 + pulse * 0.3; ctx.strokeStyle = '#f0bd5c'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(mk.x, mk.y + (mk.door ? 6 : 2), 18 + pulse * 3, 7 + pulse, 0, 0, Math.PI * 2); ctx.stroke();
+      const cy = mk.y - (mk.door ? 22 : 64) + Math.sin(t * 4) * 2;
+      ctx.fillStyle = '#f0bd5c'; ctx.beginPath(); ctx.moveTo(mk.x - 6, cy - 4); ctx.lineTo(mk.x + 6, cy - 4); ctx.lineTo(mk.x, cy + 3); ctx.closePath(); ctx.fill(); ctx.restore();
+    } else if (!inView) {
+      const cx = vw / 2; const cy = (top + bottom) / 2; const ang = Math.atan2(sy - cy, sx - cx);
+      const k = Math.min((vw / 2 - 28) / Math.abs(Math.cos(ang) || 1e-6), ((bottom - top) / 2 - 10) / Math.abs(Math.sin(ang) || 1e-6));
+      const ex = cx + Math.cos(ang) * k; const ey = cy + Math.sin(ang) * k;
+      ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.translate(ex, ey);
+      ctx.globalAlpha = 0.8 + pulse * 0.2; ctx.fillStyle = 'rgba(42,29,46,.72)'; ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#f0bd5c'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.rotate(ang); ctx.fillStyle = '#f0bd5c';
+      ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-4, -6); ctx.lineTo(-1, 0); ctx.lineTo(-4, 6); ctx.closePath(); ctx.fill(); ctx.restore();
+      ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, -cam.x * dpr * zoom, -cam.y * dpr * zoom);
+    }
+  }
   // focus marker
   if (focus && !panelOpen) { const b = Math.sin(t * 6) * 2; ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#2c2f52'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(focus.x - 5, focus.y - 66 + b); ctx.lineTo(focus.x + 5, focus.y - 66 + b); ctx.lineTo(focus.x, focus.y - 59 + b); ctx.closePath(); ctx.fill(); ctx.stroke(); }
   // tap target marker
   if (P.tx !== null) { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(P.tx, P.ty, 6, 2.5, 0, 0, Math.PI * 2); ctx.stroke(); }
   // floating text
   ctx.textAlign = 'center'; ctx.font = '800 9px ui-rounded, "Nunito", system-ui, sans-serif';
-  for (const f of floaters) { if (f.scene !== S.scene) continue; const a = 1 - Math.max(0, f.t - 1) / 0.6; ctx.globalAlpha = a; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(30,20,40,.7)'; ctx.strokeText(f.text, f.x, f.y - f.t * 18); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y - f.t * 18); }
+  ctx.lineJoin = 'round';
+  for (const f of floaters) {
+    if (f.scene !== S.scene) continue;
+    const a = 1 - Math.max(0, f.t - 1) / 0.6; ctx.globalAlpha = a; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(30,20,40,.7)';
+    const half = ctx.measureText(f.text).width / 2 + 6; const ww = vw / zoom;
+    const x = Math.max(cam.x + half, Math.min(cam.x + ww - half, f.x)); const y = f.y - f.t * 18;
+    ctx.strokeText(f.text, x, y); ctx.fillStyle = f.color; ctx.fillText(f.text, x, y);
+  }
   ctx.globalAlpha = 1;
 }
 
@@ -431,35 +479,60 @@ function gate(c, x, y) { c.save(); c.fillStyle = '#8a5a3c'; for (let k = -30; k 
 function scrollsOnTable(c, x, y) { for (let k = 0; k < 4; k++) { const sx = x - 30 + k * 20; A.rr(c, sx - 7, y - 5, 14, 6, 3); c.fillStyle = '#f6eedb'; c.fill(); c.fillStyle = ['#c0634d', '#5fd3c2', '#8f84e8', '#f3b545'][k]; c.fillRect(sx - 1, y - 5, 2, 6); } }
 
 // ------------------------------------------------------------------ HUD
-function hint() {
-  const sells = S.known.filter((id) => RECIPES[id].kind === 'sell');
-  const anyStock = sells.some((id) => S.stock[id] > 0);
-  const totalBrewed = RECIPE_IDS.reduce((n, id) => n + S.brewed[id], 0);
-  if (!totalBrewed && !canBrew('mending') && !canBrew('glow')) return 'Head out the back door to gather Mintleaf and a Dewdrop from the pond.';
-  if (!totalBrewed) return 'Back to the shop: brew a Mending Draught at the cauldron.';
-  if (!S.served) return anyStock ? 'Serve a customer at the counter.' : 'Customers want potions. Brew what their bubble shows.';
-  if (!S.up.satchel && S.coins >= 30) return 'Upgrade your satchel at the workbench.';
-  if (S.known.length < 3 && S.coins >= 45) return 'Buy a new recipe from the scroll seller on Market Street.';
-  if (!S.fam.length && S.coins >= 120) return 'Summon a familiar at the rune circle. Pip the frog can mind the counter.';
-  if (!S.up.lantern && S.coins >= 100) return 'A Moth lantern (workbench) opens the forest, where Jade Ixia grows.';
+const STARTER = RECIPES.mending.needs;
+function missingStarter() { return Object.entries(STARTER).filter(([k, n]) => S.items[k] < n).map(([k, n]) => [k, n - S.items[k]]); }
+function nextScroll() { return RECIPE_IDS.filter((id) => !S.known.includes(id)).sort((a, b) => RECIPES[a].scroll - RECIPES[b].scroll)[0] || null; }
+const STATION = { counter: ['shop', 111, 168], cauldron: ['shop', 345, 160], workbench: ['shop', 380, 316], scroll: ['street', 680, 304] };
+/** The current goal: hint text and, if there is one, where the next station is. */
+function guide() {
+  const at = (k) => STATION[k];
+  if (!S.served) {
+    if (S.cauldron) return { text: 'Brewing ' + RECIPES[S.cauldron.id].name + '… ' + Math.max(0, Math.ceil(S.cauldron.end - S.time)) + 's', target: null };
+    if (S.stock.mending > 0) return { text: 'Your Mending Draught is ready. Serve it at the counter.', target: at('counter') };
+    if (canBrew('mending')) return { text: 'You have everything. Brew a Mending Draught at the cauldron.', target: at('cauldron') };
+    const miss = missingStarter();
+    const list = miss.map(([k, n]) => ITEMS[k].name + ' ×' + n).join(' and ');
+    const where = S.scene === 'garden' ? (miss.length > 1 ? 'Mintleaf grows in the beds; Dewdrops are at the pond.' : miss[0][0] === 'dew' ? 'Dewdrops sparkle at the pond.' : 'Mintleaf grows in the left bed.') : 'Out the back door to the garden.';
+    const want = new Set(miss.map(([k]) => k));
+    const near = NODES.filter((n) => !n.forest && want.has(n.item) && nodeReady(n)).sort((a, b) => Math.hypot(a.x - S.px, a.y - S.py) - Math.hypot(b.x - S.px, b.y - S.py))[0];
+    return { text: 'For a Mending Draught you still need ' + list + '. ' + where, target: near ? ['garden', near.x, near.y] : null };
+  }
+  if (!S.up.satchel) return S.coins >= 30 ? { text: 'You have 30 coins: upgrade your satchel at the workbench.', target: at('workbench') } : { text: 'Keep brewing and selling. A bigger satchel costs 30 coins (' + (30 - S.coins) + ' to go).', target: null };
+  const goal = nextScroll();
+  if (goal && S.known.length < 3) {
+    const cost = RECIPES[goal].scroll; const need = cost - S.coins;
+    return need > 0 ? { text: 'Optional goal: the ' + RECIPES[goal].name + ' scroll on Market Street costs ' + cost + '. ' + need + ' coins to go.', target: null }
+      : { text: 'You can afford the ' + RECIPES[goal].name + ' scroll (' + cost + ' coins). The scroll seller is on Market Street.', target: at('scroll') };
+  }
+  if (!S.fam.length && S.coins >= 120) return { text: 'Summon a familiar at the rune circle. Pip the frog can mind the counter.', target: null };
+  if (!S.up.lantern && S.coins >= 100) return { text: 'A Moth lantern (workbench) opens the forest, where Jade Ixia grows.', target: null };
   const missing = RECIPE_IDS.filter((id) => !S.brewed[id]).length;
-  return missing ? missing + ' potions left to discover for your book.' : 'Every potion discovered. You are the best apothecary on the street.';
+  return { text: missing ? missing + ' potions left to discover for your book.' : 'Every potion discovered. You are the best apothecary on the street.', target: null };
+}
+function hint() { return guide().text; }
+/** Where the marker should point in this scene: the station, or the door that leads toward it. */
+function markerPoint() {
+  const g = guide(); if (!g.target) return null;
+  const [scene, x, y] = g.target;
+  if (scene === S.scene) return { x, y };
+  const doors = SCENES[S.scene].doors; const d = doors.find((k) => k.to === scene) || doors.find((k) => k.to === 'shop') || doors[0];
+  return { x: d.sx, y: d.sy, door: true };
 }
 let hudKey = '';
 function hud() {
   const spells = Object.entries(S.spells).filter(([, until]) => until > S.time).map(([e, until]) => `<span class="chip">${{ swift: 'Swiftstep', silver: 'Silvertongue', lullaby: 'Lullaby' }[e]} ${Math.ceil(until - S.time)}s</span>`).join('');
-  const key = [S.coins, carried(), capacity(), spells, hint(), focus && focus.label, panelOpen].join('|');
+  const key = [S.coins, carried(), capacity(), spells, hint(), focus && focus.label, focus && focus.icon, panelOpen].join('|');
   if (key === hudKey) return; hudKey = key;
   $('coins').innerHTML = `<i class="coin"></i>${S.coins}`;
   $('bag-count').textContent = `Satchel ${carried()}/${capacity()}`;
   $('spells').innerHTML = spells;
   $('hint').textContent = hint();
-  const act = $('btn-act'); act.hidden = !focus || panelOpen; if (focus) act.textContent = focus.label;
+  const act = $('btn-act'); act.hidden = !focus || panelOpen; if (focus) act.innerHTML = (focus.icon ? `<img src="${A.iconURL('potion', focus.icon, 30)}" alt="">` : '') + `<span>${focus.label}</span>`; act.classList.toggle('serve', !!(focus && focus.icon));
 }
 
 // ------------------------------------------------------------------ panels
 let panelOpen = null; let panelArg = null;
-const needsHTML = (needs) => Object.entries(needs).map(([k, n]) => `<span class="need ${S.items[k] >= n ? 'ok' : 'lack'}"><img src="${A.iconURL('item', k, 18)}" alt="">${S.items[k]}/${n}</span>`).join('');
+const needsHTML = (needs) => Object.entries(needs).map(([k, n]) => `<span class="need ${S.items[k] >= n ? 'ok' : 'lack'}"><img src="${A.iconURL('item', k, 18)}" alt="">${ITEMS[k].name} <b>${S.items[k]}/${n}</b></span>`).join('');
 function openPanel(kind, arg = null) { panelOpen = kind; panelArg = arg; refreshPanel(); $('panel').hidden = false; P.tx = P.ty = null; P.pending = null; }
 function closePanel() { panelOpen = null; $('panel').hidden = true; save(); }
 function refreshPanel() {
@@ -469,7 +542,7 @@ function refreshPanel() {
     title = 'Cauldron';
     if (S.cauldron) html += `<p class="note">Brewing ${RECIPES[S.cauldron.id].name}… ${Math.ceil(S.cauldron.end - S.time)}s. You can walk away, it keeps going.</p>`;
     html += S.known.map((id) => { const r = RECIPES[id]; const ok = canBrew(id) && !S.cauldron;
-      return `<div class="row"><img class="ic" src="${A.iconURL('potion', id)}" alt=""><div class="grow"><b>${r.name}</b><small>${r.kind === 'spell' ? r.desc : 'Sells for ' + priceOf(id)} · in stock ${S.stock[id]}</small><div class="needs">${needsHTML(r.needs)}</div></div><button data-brew="${id}" ${ok ? '' : 'disabled'}>Brew</button></div>`; }).join('');
+      return `<div class="row"><img class="ic" src="${A.iconURL('potion', id)}" alt=""><div class="grow"><b>${r.name}</b><small>${r.kind === 'spell' ? r.desc : 'Sells for ' + priceOf(id) + ' coins.'} In stock: ${S.stock[id]}</small><div class="needs">${needsHTML(r.needs)}</div></div><button data-brew="${id}" ${ok ? '' : 'disabled'}>Brew</button></div>`; }).join('');
   } else if (panelOpen === 'vendor') {
     const s = panelArg; const it = ITEMS[s.item]; title = s.label;
     html += `<p class="note">Satchel ${carried()}/${capacity()}</p>`;
@@ -535,11 +608,26 @@ window.addEventListener('blur', () => keys.clear());
 cv.addEventListener('pointerdown', (e) => {
   if (panelOpen) return;
   const wx = cam.x + e.clientX / zoom; const wy = cam.y + e.clientY / zoom;
+  // a door's art or its label: walk through in one tap
+  for (const d of SCENES[S.scene].doors) {
+    const [rx, ry, rw, rh] = d.tap;
+    if (wx >= rx && wx <= rx + rw && wy >= ry && wy <= ry + rh) { P.pending = null; P.door = d; P.doorPhase = 0; P.tx = d.sx; P.ty = d.sy; return; }
+  }
+  P.door = null;
+  // a customer or their order bubble: same as the counter, for that customer
+  if (S.scene === 'shop') {
+    const c = S.customers.find((k) => k.state === 'wait' && (Math.hypot(k.x - wx, k.y - 48 - wy) < 18 || (Math.abs(k.x - wx) < 12 && wy < k.y + 2 && wy > k.y - 38)));
+    if (c) {
+      const counter = interactables().find((i) => i.key === 'counter');
+      if (Math.hypot(counter.x - S.px, counter.y - S.py) <= counter.r) { serve(false, c); return; }
+      P.pending = { x: counter.x, y: counter.y, then: () => serve(false, c) }; P.tx = counter.x + 40; P.ty = counter.y + 30; return;
+    }
+  }
   const its = interactables(); let hit = null; let best = 1e9;
   for (const it of its) { const d = Math.hypot(it.x - wx, it.y - 10 - wy); if (d < (it.hit || 34) && d < best) { best = d; hit = it; } }
   if (hit) {
     if (Math.hypot(hit.x - S.px, hit.y - S.py) <= hit.r) { hit.act(); return; }
-    P.pending = { label: hit.label, x: hit.x, y: hit.y }; P.tx = hit.x; P.ty = hit.y + 14;
+    P.pending = { x: hit.x, y: hit.y }; P.tx = hit.x; P.ty = hit.y + 14;
   } else { P.pending = null; P.tx = wx; P.ty = wy; }
 });
 
@@ -553,11 +641,11 @@ let last = performance.now(); let acc = 0;
 function frame(now) {
   acc += Math.min(0.25, (now - last) / 1000); last = now;
   while (acc >= 1 / 60) { update(1 / 60); acc -= 1 / 60; }
-  render(); hud();
+  render(); hud(); measureSafeTop();
   if (panelOpen === 'brew' && S.cauldron) { const n = $('panel-body').querySelector('.note'); if (n) n.textContent = `Brewing ${RECIPES[S.cauldron.id].name}… ${Math.ceil(S.cauldron.end - S.time)}s. You can walk away, it keeps going.`; }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // for testing from the console / Playwright
-window.__apothecary = { get state() { return S; }, reset() { S = freshState(); save(); location.reload(); }, give(id, n = 5) { S.items[id] += n; }, coins(n) { S.coins += n; }, go(scene, x, y) { S.scene = scene; S.px = x; S.py = y; $('place').textContent = SCENES[scene].name; } };
+window.__apothecary = { get state() { return S; }, toScreen(x, y) { return { x: (x - cam.x) * zoom, y: (y - cam.y) * zoom }; }, get band() { return [safeTop, vh - SAFE_BOTTOM]; }, get hint() { return hint(); }, get marker() { return markerPoint(); }, reset() { S = freshState(); save(); location.reload(); }, give(id, n = 5) { S.items[id] += n; }, coins(n) { S.coins += n; }, go(scene, x, y) { S.scene = scene; S.px = x; S.py = y; $('place').textContent = SCENES[scene].name; } };
